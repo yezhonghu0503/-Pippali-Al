@@ -1,0 +1,26 @@
+services:
+  web:
+    env_file:
+      - path: .pippali-mcp.env
+        required: false
+    build:
+      context: .
+      dockerfile: web/Dockerfile
+    ports:
+      - "127.0.0.1:${PIPPALI_PORT:-3000}:3000"
+    environment:
+      PIPPALI_DATA_DIR: /data
+    volumes:
+      - pippali-data:/data
+  worker:
+    build:
+      context: .
+      dockerfile: game_frames/Dockerfile
+    init: true
+    stop_grace_period: 5m20s
+    environment:
+      PIPPALI_DATA_DIR: /data
+    volumes:
+      - pippali-data:/data
+volumes:
+  pippali-data:

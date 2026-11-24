@@ -1,0 +1,12 @@
+import {randomBytes} from 'node:crypto';
+import {readFileSync,writeFileSync,mkdirSync,chmodSync,existsSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
+import {resolve,join} from 'node:path';
+const root=fileURLToPath(new URL('../',import.meta.url)),envFile=join(root,'.pippali-mcp.env'),inbox=join(root,'mcp-inbox');
+mkdirSync(inbox,{recursive:true});
+if(!existsSync(envFile))writeFileSync(envFile,'PIPPALI_MCP_TOKEN='+randomBytes(32).toString('hex')+'\nPIPPALI_URL=http://localhost:3000\nPIPPALI_IMPORT_ROOTS='+inbox+'\n',{mode:0o600,flag:'wx'});
+chmodSync(envFile,0o600);
+if(!/^PIPPALI_MCP_TOKEN=[a-f0-9]{64}$/m.test(readFileSync(envFile,'utf8')))throw Error('已有配置格式不同，请保留原密钥并手动检查 .pippali-mcp.env。');
+const config={mcpServers:{pippali:{command:process.execPath,args:['--env-file='+envFile,resolve(root,'mcp/server.mjs')]}}};
+writeFileSync(join(root,'mcp.local.json'),JSON.stringify(config,null,2)+'\n',{mode:0o600});chmodSync(join(root,'mcp.local.json'),0o600);
+console.log('MCP 配置已准备：mcp.local.json（不含密钥）。文件导入目录：mcp-inbox/。请重建 / 启动 web 服务后，将此配置加入 AI 客户端。');

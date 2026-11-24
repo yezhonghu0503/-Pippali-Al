@@ -1,0 +1,11 @@
+import type { ScriptJob, ScriptState } from "./script-types";
+export type VoiceRole = "narration" | "dialogue";
+export type VoiceState = ScriptState | "queued" | "cancelled";
+export type VoiceLine = { shot_number: number; role: VoiceRole; text: string; voice?: string; speed?: number; parent_voice_id?: string | null };
+export type VoiceSource = { board_id: string; version_id: string; title: string; created_at: number; sha256: string; shot_number: number; role: VoiceRole; original_text: string; shot_duration: number };
+export type VoiceSettings = { project_id: string; connection_id: string; topic: string; voice: string; speed: number; text: string; characters: number; price_cents_per_million_characters: number; parent_voice_id: string | null; batch_id?: string };
+export type VoiceAudio = { file_name: string; duration_seconds: number; bytes: number; sha256: string; sample_rate: number; channels: number };
+export type VoiceJob = Omit<ScriptJob, "kind" | "state" | "settings" | "result" | "draft_markdown"> & { kind: "voice"; state: VoiceState; settings: VoiceSettings; source: VoiceSource; result: VoiceAudio | null; submitted_at: number | null; published_asset_id: string | null };
+export type VoiceBatch = { id: string; project_id: string; source_board_id: string; source_version_id: string; created_at: number; jobs: VoiceJob[]; estimated_cents: number };
+export const voiceRoleLabels: Record<VoiceRole, string> = { narration: "旁白", dialogue: "对白" };
+export const voiceStateLabels: Record<VoiceState, string> = { quoted: "待确认费用", queued: "排队中", generating: "正在生成", ready: "可试听", failed: "生成失败", uncertain: "结果未确认", expired: "报价已过期", cancelled: "已取消" };

@@ -1,0 +1,10 @@
+{
+ "$schema":"https://ui.shadcn.com/schema.json",
+ "style":"radix-nova",
+ "rsc":true,
+ "tsx":true,
+ "iconLibrary":"lucide",
+ "tailwind":{"config":"","css":"app/workbench.css","baseColor":"neutral","cssVariables":true,"prefix":""},
+ "aliases":{"components":"@/app/components","utils":"@/lib/utils","ui":"@/app/components/ui","lib":"@/lib","hooks":"@/hooks"},
+ "registries":{}
+}

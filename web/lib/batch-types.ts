@@ -1,0 +1,10 @@
+import type { FlowDefinition } from "./flows";
+import type { Quote } from "./billing";
+export type BatchSummary = { total: number; states: Record<string,number>; generated: number; failed: number; cancelled: number; active: number; pending: number; ended: number; status: string };
+export type Batch = { id:string; name:string; project_id:string|null; project_snapshot:{id:string;name:string;kind:string}|null; flow_snapshot:FlowDefinition; created_at:number; item_count:number; assembly_count:number };
+export type BatchCard = Batch & {summary:BatchSummary};
+export type BatchTask = { id:string; source_name:string; workflow_kind:string; flow_snapshot:FlowDefinition; state:string; action:string; quote_id:string|null; revision:string|null; project_id:string|null; project:{id:string;name:string}|null;
+  in_frame:number|null;out_frame:number|null;blend:number; error:string|null;quote:Quote; position:number;asset_id:string;can_cancel:boolean;can_retry:boolean;can_retry_export:boolean;controlled_quote:boolean;assembly:{id:string;title:string;source_board_id:string;source_version_id:string}|null };
+export type BatchRound = {id:string;batch_id:string;kind:"initial"|"retry";reason:string;created_at:number;total:number;pending:number;approved:number;cancelled:number;void:number;estimated_cents:number;state:string;
+  items:(Quote&{run_id:string;source_name:string;current_state:string;available:boolean})[]};
+export type BatchDetail = {batch:Batch;summary:BatchSummary;items:BatchTask[];rounds:BatchRound[];next_round_cursor:string|null;events:{id:string;action:string;detail:Record<string,unknown>;created_at:number}[]};

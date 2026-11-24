@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "pippali": {
+      "command": "node",
+      "args": ["--env-file=/ABSOLUTE/PATH/TO/pippali-ai/.pippali-mcp.env", "/ABSOLUTE/PATH/TO/pippali-ai/mcp/server.mjs"]
+    }
+  }
+}

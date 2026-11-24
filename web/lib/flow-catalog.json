@@ -1,0 +1,136 @@
+{
+  "version": 1,
+  "components": [
+    {
+      "id": "core.video_source",
+      "stage": "source",
+      "title": "视频输入 / 生成",
+      "input": "request",
+      "output": "video"
+    },
+    {
+      "id": "frames.chroma",
+      "stage": "chroma",
+      "title": "抠像",
+      "input": "video",
+      "output": "frame_seq"
+    },
+    {
+      "id": "frames.loop",
+      "stage": "loop",
+      "title": "选循环与补接缝",
+      "input": "frame_seq",
+      "output": "loop_frames"
+    },
+    {
+      "id": "core.review",
+      "stage": "review",
+      "title": "生成预览并审核",
+      "input": [
+        "loop_frames",
+        "video"
+      ],
+      "output": "review"
+    },
+    {
+      "id": "frames.atlas",
+      "stage": "export",
+      "title": "图集导出与打包",
+      "input": "review",
+      "output": "deliverable"
+    },
+    {
+      "id": "media.sources",
+      "stage": "source",
+      "title": "导入视频与音频",
+      "input": "request",
+      "output": "media_set"
+    },
+    {
+      "id": "video.timeline",
+      "stage": "timeline",
+      "title": "编排时间线",
+      "input": "media_set",
+      "output": "timeline"
+    },
+    {
+      "id": "video.render",
+      "stage": "render",
+      "title": "拼接、混音与字幕",
+      "input": "timeline",
+      "output": "video"
+    },
+    {
+      "id": "video.deliver",
+      "stage": "export",
+      "title": "视频交付与打包",
+      "input": "review",
+      "output": "deliverable"
+    }
+  ],
+  "templates": [
+    {
+      "id": "game_frames_auto",
+      "name": "游戏动作帧 · 自动选循环",
+      "version": 1,
+      "steps": [
+        "core.video_source",
+        "frames.chroma",
+        "frames.loop",
+        "core.review",
+        "frames.atlas"
+      ],
+      "params": {
+        "in_frame": null,
+        "out_frame": null,
+        "blend": 0,
+        "billing_mode": "local"
+      },
+      "kind": "game_frames"
+    },
+    {
+      "id": "game_frames_sample",
+      "name": "青衣剑修 · 已验收参数",
+      "version": 1,
+      "steps": [
+        "core.video_source",
+        "frames.chroma",
+        "frames.loop",
+        "core.review",
+        "frames.atlas"
+      ],
+      "params": {
+        "in_frame": 52,
+        "out_frame": 100,
+        "blend": 3,
+        "billing_mode": "local"
+      },
+      "kind": "game_frames"
+    },
+    {
+      "id": "ollie_local",
+      "name": "Ollie · 本地视频成片",
+      "kind": "video",
+      "version": 1,
+      "steps": [
+        "media.sources",
+        "video.timeline",
+        "video.render",
+        "core.review",
+        "video.deliver"
+      ],
+      "params": {
+        "in_frame": null,
+        "out_frame": null,
+        "blend": 0,
+        "billing_mode": "local",
+        "timeline": {
+          "version": 1,
+          "shots": [],
+          "audio": [],
+          "subtitles": []
+        }
+      }
+    }
+  ]
+}

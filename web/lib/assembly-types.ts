@@ -1,0 +1,10 @@
+import type {Timeline} from "./timeline";
+import type {StoryboardContent} from "./storyboard-types";
+import type {ShotJob} from "./shot-types";
+import type {VoiceJob} from "./voice-types";
+export type AssemblySelection={shot_number:number;shot_job_id:string;narration_voice_id:string|null;dialogue_voice_id:string|null;duration_seconds:number};
+export type AssemblyAsset={file:string;asset_id:string;sha256:string;bytes:number;kind:"video"|"audio";duration_seconds:number;source_job_id:string;shot_number:number;role?:"narration"|"dialogue"};
+export type AssemblySource={board_id:string;version_id:string;title:string;created_at:number;sha256:string;board:StoryboardContent};
+export type AssemblyPlan={source:AssemblySource;selections:AssemblySelection[];timeline:Timeline;assets:AssemblyAsset[];total_seconds:number;captions:boolean};
+export type AssemblyDraft=AssemblyPlan&{id:string;project_id:string;title:string;created_at:number;run_id:string|null;parent_draft_id:string|null};
+export type AssemblyOptions={project_id:string;source:AssemblySource;shots:{number:number;videos:ShotJob[];narration:VoiceJob[];dialogue:VoiceJob[]}[]};

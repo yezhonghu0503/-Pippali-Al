@@ -1,0 +1,897 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Pippali AI</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* 布局：顶部切换「PRD / 原型」；PRD 是窄栏文档，原型是全宽深色工作台（左画板、右模块板） */
+:root{
+  --bg:#f6f6f2; --paper:#ffffff; --fg:#1d1f1a; --muted:#62665c; --line:#dcdcd2;
+  --accent:#4f7a00; --accent-soft:#eef5dc; --warn:#a15c00; --chip:#ecece4;
+  --font:"Noto Sans SC","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+  /* 原型固定为深色，沿用 hipp 草图的深底和亮绿描边 */
+  --p-bg:#1b1b1b; --p-panel:#222321; --p-node:#2a2b28; --p-line:#3a3b37; --p-fg:#ecece6; --p-muted:#9a9c92;
+  --p-lime:#9bd10f; --p-red:#ff5a4f; --p-amber:#f2b84b;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#141512; --paper:#1c1d1a; --fg:#e9eae3; --muted:#a2a597; --line:#33352f;
+  --accent:#a5d63a; --accent-soft:#26301a; --warn:#f0b35a; --chip:#2a2b27; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#141512; --paper:#1c1d1a; --fg:#e9eae3; --muted:#a2a597; --line:#33352f;
+  --accent:#a5d63a; --accent-soft:#26301a; --warn:#f0b35a; --chip:#2a2b27; color-scheme:dark}
+html,body{background:var(--bg)}
+body{color:var(--fg);font-family:var(--font);font-size:15px;line-height:1.7}
+*{box-sizing:border-box}
+body{margin:0}
+[hidden]{display:none!important}
+.wrap{padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+
+/* 顶栏 */
+header.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--bg);border-bottom:1px solid var(--line)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--bg)}
+header.top .in{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding-block:10px;max-width:1440px;margin:0 auto}
+.brand{font-weight:900;letter-spacing:.02em}
+.brand small{font-weight:400;color:var(--muted);margin-left:8px;font-size:12px}
+.tabs{display:flex;gap:4px;margin-left:auto;background:var(--chip);padding:3px;border-radius:8px}
+.tabs a{padding:5px 14px;border-radius:6px;color:var(--muted);text-decoration:none;font-weight:500;font-size:14px}
+.tabs a.on{background:var(--paper);color:var(--fg);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.tabs a:focus-visible{outline:2px solid var(--accent)}
+
+/* PRD 文档 */
+#prd .doc{max-width:860px;margin:0 auto;padding-block:40px 80px}
+.doc h1{font-size:34px;line-height:1.25;margin:0 0 8px;font-weight:900;text-wrap:balance}
+.doc .meta{color:var(--muted);font-size:13px;display:flex;gap:16px;flex-wrap:wrap;margin-bottom:28px}
+.doc h2{font-size:22px;margin:48px 0 12px;padding-top:16px;border-top:2px solid var(--fg);display:flex;gap:12px;align-items:baseline;text-wrap:balance}
+.doc h2 .no{font-family:var(--mono);font-size:14px;color:var(--accent);font-weight:500}
+.doc h3{font-size:17px;margin:28px 0 8px}
+.doc p,.doc li{max-width:68ch}
+.doc ul,.doc ol{padding-left:1.3em}
+.doc li{margin:4px 0}
+.thesis{font-size:19px;line-height:1.6;font-weight:500;border-left:4px solid var(--accent);padding:6px 0 6px 16px;margin:20px 0}
+.tbl{overflow-x:auto;margin:14px 0}
+.tbl table{border-collapse:collapse;width:100%;font-size:14px;min-width:560px}
+.tbl th,.tbl td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+.tbl th{font-weight:700;background:var(--chip);white-space:nowrap}
+code,.mono{font-family:var(--mono);font-size:.88em}
+code{background:var(--chip);padding:1px 5px;border-radius:4px}
+.p0,.p1,.p2{display:inline-block;font-family:var(--mono);font-size:11px;padding:1px 6px;border-radius:4px;font-weight:500;white-space:nowrap}
+.p0{background:var(--accent);color:var(--paper)}
+.p1{background:var(--accent-soft);color:var(--accent)}
+.p2{background:var(--chip);color:var(--muted)}
+.note{background:var(--accent-soft);border-radius:8px;padding:12px 16px;font-size:14px}
+.note b{color:var(--accent)}
+.warn{color:var(--warn)}
+.objgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin:14px 0}
+.obj{background:var(--paper);border:1px solid var(--line);border-radius:8px;padding:12px 14px;min-width:0}
+.obj b{display:block;font-size:15px}
+.obj .en{font-family:var(--mono);font-size:11px;color:var(--muted)}
+.obj p{font-size:13px;margin:6px 0 0;color:var(--muted)}
+.cta{display:inline-block;margin-top:8px;color:var(--accent);font-weight:700;text-decoration:none}
+pre.code{background:var(--chip);border-radius:8px;padding:12px 14px;overflow-x:auto;font-family:var(--mono);font-size:12.5px;line-height:1.55}
+
+/* ===== 原型 ===== */
+#proto{background:var(--p-bg);color:var(--p-fg);min-height:calc(100vh - 54px)}
+#proto .bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-block:10px;border-bottom:1px solid var(--p-line);font-size:13px}
+#proto .ws{font-weight:700}
+#proto .ws span{color:var(--p-muted);font-weight:400}
+#proto select,#proto input,#proto textarea{background:var(--p-node);color:var(--p-fg);border:1px solid var(--p-line);border-radius:6px;padding:5px 8px;font:inherit;font-size:13px}
+#proto textarea{width:100%;font-family:var(--mono);font-size:12px;line-height:1.5;resize:vertical}
+.pbtn{background:var(--p-node);color:var(--p-fg);border:1px solid var(--p-line);border-radius:6px;padding:6px 12px;font:inherit;font-size:13px;cursor:pointer}
+.pbtn:hover{border-color:var(--p-muted)}
+.pbtn.go{background:var(--p-lime);color:#151a05;border-color:var(--p-lime);font-weight:700}
+.pbtn.ghost{background:transparent}
+.pbtn:focus-visible{outline:2px solid var(--p-lime);outline-offset:2px}
+.ledger{margin-left:auto;font-family:var(--mono);color:var(--p-muted);font-variant-numeric:tabular-nums}
+.ledger b{color:var(--p-fg);font-weight:500}
+.demo{font-size:11px;color:var(--p-amber);border:1px solid #5a4a22;border-radius:4px;padding:1px 6px}
+
+.work{display:grid;grid-template-columns:52px minmax(0,1fr) 300px;height:calc(100vh - 110px);min-height:560px}
+.rail{border-right:1px solid var(--p-line);display:flex;flex-direction:column;align-items:center;gap:6px;padding-top:10px}
+.rail button{width:40px;height:40px;border-radius:8px;border:0;background:transparent;color:var(--p-muted);cursor:pointer;font-size:11px;line-height:1.2;font-family:inherit}
+.rail button.on,.rail button:hover{background:var(--p-node);color:var(--p-fg)}
+.rail svg{width:18px;height:18px;display:block;margin:0 auto 2px}
+
+.canvasbox{position:relative;overflow:auto;background-color:var(--p-bg);background-image:radial-gradient(#2c2d2a 1px,transparent 1px);background-size:22px 22px}
+.world{position:relative;width:2140px;height:820px}
+.world svg.edges{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.canvas-label{position:sticky;left:12px;top:10px;display:inline-block;font-size:12px;color:var(--p-muted);z-index:3;background:rgba(27,27,27,.85);padding:2px 8px;border-radius:4px}
+
+.node{position:absolute;width:210px;background:var(--p-node);border:1px solid var(--p-line);border-radius:10px;font-size:12px;box-shadow:0 6px 18px rgba(0,0,0,.35);user-select:none;touch-action:none}
+.node.sel{border-color:var(--p-lime);box-shadow:0 0 0 1px var(--p-lime),0 6px 18px rgba(0,0,0,.35)}
+.node .nh{display:flex;align-items:center;gap:6px;padding:7px 9px;border-bottom:1px solid var(--p-line);cursor:grab}
+.node .nh b{font-size:13px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tier{font-size:10px;padding:1px 5px;border-radius:3px;font-weight:700;white-space:nowrap}
+.t-asset{background:#4a3324;color:#ffb48f}.t-llm{background:#25324a;color:#9ec0ff}.t-conn{background:#2e3a1d;color:#b9e05a}
+.t-gpu{background:#3b2a52;color:#cfb0ff}.t-code{background:#3a3a36;color:#d6d6cc}.t-gate{background:#4a2a28;color:#ff9a92}.t-custom{background:#41391a;color:#f2d06b}
+.reuse{font-size:10px;color:var(--p-lime);border:1px solid #4d6420;border-radius:3px;padding:0 4px}
+.mapx{font-family:var(--mono);font-size:10px;color:var(--p-muted)}
+.node .nb{padding:6px 0}
+.port{position:relative;display:flex;align-items:center;gap:6px;padding:2px 12px;cursor:pointer;color:var(--p-muted)}
+.port:hover{color:var(--p-fg)}
+.port i{position:absolute;width:11px;height:11px;border-radius:50%;background:var(--c);border:2px solid var(--p-node);top:50%;transform:translateY(-50%)}
+.port.in i{left:-6px}.port.out{justify-content:flex-end}.port.out i{right:-6px}
+.port.pending i{box-shadow:0 0 0 3px var(--p-lime)}
+.port em{font-style:normal;color:var(--c)}
+.node .nf{display:flex;justify-content:space-between;gap:6px;padding:5px 9px;border-top:1px solid var(--p-line);font-size:11px;color:var(--p-muted);font-variant-numeric:tabular-nums}
+.st::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#55574f;margin-right:5px;vertical-align:1px}
+.node.s-queued .st::before{background:var(--p-amber)}
+.node.s-running .st::before{background:var(--p-lime);animation:pulse 1s infinite}
+.node.s-done .st::before{background:var(--p-lime)}
+.node.s-wait{border-color:var(--p-red)}
+.node.s-wait .st::before{background:var(--p-red);animation:pulse 1s infinite}
+.node.s-stale .st::before{background:#7d7f74}
+@keyframes pulse{50%{opacity:.3}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+.panel{border-left:1px solid var(--p-line);background:var(--p-panel);display:flex;flex-direction:column;min-height:0;outline:2px solid var(--p-lime);outline-offset:-6px;border-radius:2px}
+.ptabs{display:flex;border-bottom:1px solid var(--p-line);padding:8px 8px 0;gap:2px}
+.ptabs button{flex:1;background:transparent;border:0;color:var(--p-muted);padding:8px 4px;font:inherit;font-size:13px;cursor:pointer;border-bottom:2px solid transparent}
+.ptabs button.on{color:var(--p-fg);border-bottom-color:var(--p-lime)}
+.pbody{overflow:auto;padding:12px 14px 20px;flex:1;min-height:0;font-size:13px}
+.lib h4{font-size:11px;letter-spacing:.08em;color:var(--p-muted);margin:14px 0 6px;font-weight:500}
+.lib h4:first-child{margin-top:0}
+.libitem{display:flex;align-items:center;gap:8px;padding:7px 9px;background:var(--p-node);border:1px solid var(--p-line);border-radius:7px;margin-bottom:5px;cursor:grab}
+.libitem:hover{border-color:var(--p-muted)}
+.libitem span.n{flex:1;min-width:0}
+.libitem small{color:var(--p-muted);font-size:11px;display:block}
+.hint{color:var(--p-muted);font-size:12px;line-height:1.6}
+.kv{display:grid;grid-template-columns:72px minmax(0,1fr);gap:4px 8px;margin:8px 0}
+.kv dt{color:var(--p-muted)}.kv dd{margin:0}
+.chip{display:inline-flex;align-items:center;gap:4px;font-size:11px;padding:1px 6px;border-radius:4px;background:#30312d;margin:2px 2px 2px 0}
+.chip i{width:7px;height:7px;border-radius:50%;background:var(--c)}
+.sec{border-top:1px solid var(--p-line);margin-top:12px;padding-top:10px}
+.sec h5{margin:0 0 6px;font-size:12px;color:var(--p-muted);font-weight:500}
+.rule{background:#2b2a22;border:1px solid #4a4428;border-radius:6px;padding:6px 8px;margin:5px 0;font-size:12px}
+.rule small{display:block;color:var(--p-muted)}
+.steps{list-style:none;padding:0;margin:0}
+.steps li{display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--p-line)}
+.steps li span.n{flex:1;min-width:0}
+.steps li .c{font-family:var(--mono);font-size:11px;color:var(--p-muted)}
+
+/* 审片界面 */
+.seeds{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0 10px}
+.take{border:1px solid var(--p-line);border-radius:6px;padding:4px;cursor:pointer;background:#1f201d}
+.take.on{border-color:var(--p-lime)}
+.take .vid{aspect-ratio:16/9;border-radius:4px;background:linear-gradient(135deg,#3d5a2a,#7aa04a 60%,#e2c46a);position:relative;overflow:hidden}
+.take .vid::after{content:"▶";position:absolute;inset:0;display:grid;place-items:center;color:rgba(255,255,255,.8);font-size:14px}
+.take .m{display:flex;justify-content:space-between;font-size:11px;color:var(--p-muted);padding:3px 2px 0;font-family:var(--mono)}
+.take.flag .vid{outline:2px solid var(--p-red)}
+.flagtxt{color:var(--p-red);font-size:11px}
+.loopbox{display:flex;gap:12px;align-items:flex-end;margin:8px 0}
+.checker{width:90px;height:90px;border-radius:4px;background-color:#ddd;background-image:linear-gradient(45deg,#bbb 25%,transparent 25%,transparent 75%,#bbb 75%),linear-gradient(45deg,#bbb 25%,transparent 25%,transparent 75%,#bbb 75%);background-size:12px 12px;background-position:0 0,6px 6px;position:relative;overflow:hidden}
+.sprite{position:absolute;left:30px;bottom:14px;width:30px;height:46px;animation:bob 1.7s ease-in-out infinite}
+.sprite::before{content:"";position:absolute;left:8px;top:0;width:14px;height:14px;border-radius:50%;background:#f4dcc6;border:2px solid #2e3b3a}
+.sprite::after{content:"";position:absolute;left:3px;top:14px;width:24px;height:26px;border-radius:8px 8px 4px 4px;background:#7fa3a0;border:2px solid #2e3b3a}
+.sword{position:absolute;left:12px;bottom:6px;width:66px;height:5px;border-radius:3px;background:#bfe0d8;animation:bob 1.7s ease-in-out infinite}
+@keyframes bob{50%{transform:translateY(-6px)}}
+.panels4{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin:6px 0}
+.panels4 div{aspect-ratio:1;background:#f3efe4;border-radius:3px;color:#333;font-size:10px;padding:4px;position:relative}
+.panels4 div::after{content:"";position:absolute;right:6px;top:8px;width:34px;height:20px;border-radius:50%;background:#fff;border:1px solid #333}
+
+/* 抽屉、弹窗、提示 */
+.drawer{position:absolute;left:52px;top:0;bottom:0;width:min(420px,calc(100% - 60px));background:var(--p-panel);border-right:1px solid var(--p-line);z-index:8;padding:16px;overflow:auto;box-shadow:12px 0 30px rgba(0,0,0,.4);font-size:13px}
+.drawer h3{margin:0 0 4px;font-size:16px}
+.card{background:var(--p-node);border:1px solid var(--p-line);border-radius:8px;padding:10px 12px;margin:8px 0}
+.card .row{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.card .sub{color:var(--p-muted);font-size:12px}
+.secret{font-family:var(--mono);color:var(--p-muted)}
+.ok{color:var(--p-lime)}.bad{color:var(--p-red)}
+.modal{position:absolute;inset:0;background:rgba(0,0,0,.55);z-index:30;display:grid;place-items:center;padding:16px}
+.mbox{background:var(--p-panel);border:1px solid var(--p-line);border-radius:12px;width:min(640px,100%);max-height:100%;overflow:auto;padding:18px 20px;font-size:13px}
+.mbox h3{margin:0 0 6px;font-size:17px}
+.mbox .act{display:flex;gap:8px;justify-content:flex-end;margin-top:14px;flex-wrap:wrap}
+.mtabs{display:flex;gap:4px;margin:10px 0}
+.mtabs button{background:var(--p-node);border:1px solid var(--p-line);color:var(--p-muted);border-radius:6px;padding:5px 10px;cursor:pointer;font:inherit;font-size:12px}
+.mtabs button.on{color:var(--p-fg);border-color:var(--p-lime)}
+.field{display:flex;flex-direction:column;gap:4px;margin:8px 0}
+.field label{color:var(--p-muted);font-size:12px}
+.costtbl{width:100%;border-collapse:collapse;margin:8px 0;font-variant-numeric:tabular-nums}
+.costtbl td{padding:6px 4px;border-bottom:1px solid var(--p-line)}
+.costtbl td:last-child{text-align:right;font-family:var(--mono)}
+.toast{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);background:#30312d;border:1px solid var(--p-line);padding:8px 14px;border-radius:8px;font-size:13px;z-index:40;max-width:90%}
+.protowrap{position:relative}
+
+@media (max-width:900px){
+  .work{grid-template-columns:44px minmax(0,1fr);grid-template-rows:520px auto;height:auto}
+  .rail{grid-row:1 / span 2}
+  .panel{grid-column:2;border-left:0;border-top:1px solid var(--p-line);max-height:none}
+  .rail button{width:36px}
+}
+</style>
+
+</head>
+<body>
+<header class="top"><div class="in wrap">
+  <div class="brand">Pippali AI<small>自由的工作室 AI 创作平台 · PRD v0.1 · 2026-11-06</small></div>
+  <nav class="tabs" aria-label="切换视图">
+    <a href="#prd" id="tab-prd">PRD 文档</a>
+    <a href="#proto" id="tab-proto">可点原型</a>
+  </nav>
+</div></header>
+
+<!-- ======================= PRD ======================= -->
+<main id="prd" class="wrap">
+<article class="doc">
+  <h1>Pippali AI · 产品需求文档</h1>
+  <p style="font-size:18px;color:var(--muted);margin:0 0 10px">自由的工作室 AI 创作平台</p>
+  <div class="meta"><span>版本 v0.1（讨论稿）</span><span>提出人 hipp</span><span>整理 Claude</span><span>状态：待评审</span></div>
+
+  <p class="thesis">这个平台服务的是工作室，不是某一种业务。AI 视频和游戏动作帧只是两条流程。明天接商单、做漫画、做 3D，只要新拼一条流程，工作室已有的连接、资产和经验都能接着用。</p>
+
+  <h2><span class="no">01</span>背景</h2>
+  <p>过去一个月，我们用同一套底层能力做出了两类成品：</p>
+  <ul>
+    <li><b>Ollie &amp; Toby 第04集</b>：剧本 → 配音 → 九宫格故事板 → MiniMax H3（FastH3 Omni，跑在优云智算 RTX 5090 上）→ 口型打分 → 审片 → 剪辑 → 封面 → 交付到发布箱。</li>
+    <li><b>青衣剑修御剑待机</b>：母图 → 品红底 → H3 生成 → 抠像 → 选循环、补接缝 → 导出 5×5 图集和锚点 JSON。</li>
+  </ul>
+  <p>两条流程共用了同一台 GPU、同一个生成组件、同一套"先报价再生成"的规矩。现在这一切靠 Claude Code、MCP、一堆脚本和 CLAUDE.md 串起来，只有 hipp 一个人能用。这是平台的"手动版"。</p>
+
+  <h3>要解决的问题</h3>
+  <div class="tbl"><table>
+    <tr><th>问题</th><th>现状</th></tr>
+    <tr><td>流程只有一个人能用</td><td>流程藏在脚本和对话里，团队成员看不到进度，也改不了某一步</td></tr>
+    <tr><td>经验留不下来</td><td>"大动作改侧面机位""Ollie 要戴领巾"散在记忆文件和聊天里，换个人就重踩</td></tr>
+    <tr><td>机器难管</td><td>5090 经常抢不到；开机要 3–5 分钟；多个会话抢同一台；实例到期连模型一起删</td></tr>
+    <tr><td>花钱看不清</td><td>每集、每个镜头、每个人花了多少，要事后一笔笔去算</td></tr>
+    <tr><td>业务换了要重来</td><td>现有工具按媒介组织（视频工具、生图工具），换一种业务就要换一套工具</td></tr>
+  </table></div>
+
+  <h2><span class="no">02</span>目标用户</h2>
+  <p><b>3–20 人的 AI 内容工作室</b>，业务不单一（例如同时做 AI 视频和游戏美术），团队里至少有一个能写点代码、配置接口的人。</p>
+  <div class="tbl"><table>
+    <tr><th>角色</th><th>在平台上做什么</th><th>最在乎</th></tr>
+    <tr><td>工作室负责人 / 导演</td><td>定流程模板、审片、批预算、看账本</td><td>质量稳定、花钱可控</td></tr>
+    <tr><td>创作者</td><td>按模板开项目、跑流程、在审片环节挑结果、提返工</td><td>少等机器、少重复劳动</td></tr>
+    <tr><td>搭建者（技术）</td><td>接入连接、写自定义组件、维护经验库</td><td>接入简单、能写代码扩展</td></tr>
+  </table></div>
+  <p><b>暂不服务</b>：纯小白个人用户（需要的是一键成片，不是流程）；大公司（会自建，采购周期长）。</p>
+
+  <h2><span class="no">03</span>产品定位与原则</h2>
+  <p>别人卖"生成"，我们卖"工作室的生产能力"。界面形式（画板、对话、表单）只是这套能力的体现。</p>
+  <ol>
+    <li><b>工作室是一等公民</b>：连接、资产、经验、流程都属于工作室，不属于某个项目或某种业务。</li>
+    <li><b>类型先于组件</b>：组件能不能接起来，只看输入输出的数据类型。</li>
+    <li><b>组件完全自由</b>：写一段说明、填一份配置、写一段代码，都能成为组件；组件还能自带画板界面。</li>
+    <li><b>花钱默认要批准</b>：组件声明预估费用，超过阈值就停下等批准；有费用的任务不自动重试。</li>
+    <li><b>密钥只给运行时</b>：组件按名字引用连接，拿不到也打印不出密钥本身。</li>
+    <li><b>越用越懂这个工作室</b>：返工原因可以一键存成经验，下次自动生效。</li>
+  </ol>
+
+  <h2><span class="no">04</span>核心概念</h2>
+  <div class="objgrid">
+    <div class="obj"><b>连接</b><span class="en">Connection</span><p>工作室自己的 API Key、OAuth、MCP、GPU 机器</p></div>
+    <div class="obj"><b>资产</b><span class="en">Asset</span><p>角色设定、音色、画风、字幕样式、封面模板</p></div>
+    <div class="obj"><b>经验</b><span class="en">Rule</span><p>踩过的坑和定下的规矩，挂在组件或资产上</p></div>
+    <div class="obj"><b>数据类型</b><span class="en">Type</span><p>剧本、时间线、故事板、镜头、帧序列、图集……</p></div>
+    <div class="obj"><b>组件</b><span class="en">Component</span><p>把一种类型变成另一种类型的转换器</p></div>
+    <div class="obj"><b>流程</b><span class="en">Flow</span><p>组件连成的配方，可存成模板、带版本</p></div>
+    <div class="obj"><b>运行</b><span class="en">Run</span><p>流程的一次执行，记录每步的产出、费用和审批</p></div>
+  </div>
+  <p class="note"><b>关键判断：</b>市面上的 API Key、MCP、OAuth 鉴权方式高度一致。只要把"连接""类型""审批记账"这些固定部分写好，就能在上面长出无数自由组件。平台的工作量集中在这些固定部分，组件可以由工作室自己扩展。</p>
+
+  <h2><span class="no">05</span>功能需求</h2>
+  <p>优先级：<span class="p0">P0</span> MVP 必须有　<span class="p1">P1</span> 试点前要有　<span class="p2">P2</span> 之后再说</p>
+
+  <h3>5.1 连接管理</h3>
+  <div class="tbl"><table>
+    <tr><th>需求</th><th>说明</th><th>优先级</th></tr>
+    <tr><td>四类连接</td><td><code>api_key</code>（Claude、Seedream、ElevenLabs…）、<code>oauth2</code>（以用户身份授权的服务）、<code>mcp</code>（本地或远程 MCP 服务器）、<code>compute</code>（自己的 GPU 机器）</td><td><span class="p0">P0</span></td></tr>
+    <tr><td>密钥保险库</td><td>密钥加密保存，界面只显示末四位；组件运行时由平台注入，日志自动脱敏</td><td><span class="p0">P0</span></td></tr>
+    <tr><td>GPU 生命周期</td><td>开机（带等待和重试上限）、就绪检查、空闲自动停机、收费止损线、开机时实时查价</td><td><span class="p0">P0</span></td></tr>
+    <tr><td>机器锁和队列</td><td>同一台机器同一时间只给一个运行使用，其他任务排队，不接管、不停掉别人的机器</td><td><span class="p0">P0</span></td></tr>
+    <tr><td>多机池</td><td>几台实例轮流抢，5090 抢不到时用 4090 备用；模型盘做镜像，实例到期不丢模型</td><td><span class="p1">P1</span></td></tr>
+  </table></div>
+
+  <h3>5.2 数据类型</h3>
+  <div class="tbl"><table>
+    <tr><th>需求</th><th>说明</th><th>优先级</th></tr>
+    <tr><td>基础类型</td><td>text、json、image、video、audio、file 和列表；媒体自带哈希、尺寸、时长、来源</td><td><span class="p0">P0</span></td></tr>
+    <tr><td>内置业务类型</td><td>character、script、lines、timeline、storyboard、shot_spec、shot_take、frame_seq、atlas、deliverable（字段见附录）</td><td><span class="p0">P0</span></td></tr>
+    <tr><td>子类型兼容</td><td>shot_take 能接到要 video 的口子，character 能当 image 参考图用；不兼容时提示插转换组件</td><td><span class="p0">P0</span></td></tr>
+    <tr><td>自定义类型</td><td>工作室注册新类型（如漫画的 comic_page、3D 的 mesh），可带自己的预览界面</td><td><span class="p1">P1</span></td></tr>
+  </table></div>
+
+  <h3>5.3 组件</h3>
+  <div class="tbl"><table>
+    <tr><th>需求</th><th>说明</th><th>优先级</th></tr>
+    <tr><td>统一清单</td><td>每个组件声明：输入、输出、参数、需要的连接、预估费用、是否要批准、重试策略</td><td><span class="p0">P0</span></td></tr>
+    <tr><td>第 1 档：提示词组件</td><td>写一段说明加输入输出类型即可，由工作室选的 LLM 执行；平台负责注入相关经验、要求结构化输出、按类型校验、不通过就让 LLM 改</td><td><span class="p0">P0</span></td></tr>
+    <tr><td>第 2 档：连接器组件</td><td>把一个 API 或 MCP 工具的参数对应到平台类型；支持异步任务（提交、轮询、断线按任务 id 取回）</td><td><span class="p0">P0</span></td></tr>
+    <tr><td>MCP 导入向导</td><td>选一个 MCP 连接，列出全部工具，勾选后一键生成连接器组件草稿</td><td><span class="p1">P1</span></td></tr>
+    <tr><td>第 3 档：代码组件</td><td>写 <code>run(inputs, params, ctx)</code>；ctx 提供连接、资产、经验、批准、记账、日志；现有脚本可直接包装</td><td><span class="p0">P0</span></td></tr>
+    <tr><td>组件自带界面</td><td>组件可以带一段界面代码，在画板上显示成自定义样子（节点预览、审片面板、类型预览），运行在沙箱里</td><td><span class="p1">P1</span></td></tr>
+    <tr><td>批量（map）</td><td>任何组件可按列表逐项运行，设并发上限，可以只重跑其中几项</td><td><span class="p0">P0</span></td></tr>
+    <tr><td>版本</td><td>组件改动留版本，流程可以锁定某个版本</td><td><span class="p1">P1</span></td></tr>
+  </table></div>
+
+  <h3>5.4 流程与画板</h3>
+  <div class="tbl"><table>
+    <tr><th>需求</th><th>说明</th><th>优先级</th></tr>
+    <tr><td>画板</td><td>左边画板，右边模块板和流程板（hipp 草图）；从模块板拖组件上画板，端口按类型着色，连线时检查类型</td><td><span class="p1">P1</span></td></tr>
+    <tr><td>流程模板</td><td>流程可存成模板、带版本，开新项目时复制；首批内置 Ollie 一集、游戏动作帧两个模板</td><td><span class="p0">P0</span></td></tr>
+    <tr><td>部分重跑</td><td>每个节点的产出都留版本；改了某一步，下游标成"过期"，只重跑过期的</td><td><span class="p0">P0</span></td></tr>
+    <tr><td>审批节点</td><td>可以插在任何位置；审批人、结论、意见进运行记录</td><td><span class="p0">P0</span></td></tr>
+    <tr><td>无画板运行</td><td>流程也能从命令行或 API 运行，画板不是唯一入口</td><td><span class="p0">P0</span></td></tr>
+  </table></div>
+
+  <h3>5.5 审片、成片与出口</h3>
+  <div class="tbl"><table>
+    <tr><th>需求</th><th>说明</th><th>优先级</th></tr>
+    <tr><td>多种子并排审片</td><td>同一镜头的几个种子并排播放，显示口型分，一键选用</td><td><span class="p0">P0</span></td></tr>
+    <tr><td>穿帮初筛</td><td>由能看图的模型抽帧检查物体凭空多出、悬空、穿模等，只把可疑镜头标出来给人看</td><td><span class="p1">P1</span></td></tr>
+    <tr><td>时间线渲染</td><td>LLM 只写时间线 JSON；渲染器照 JSON 拼接、放大、混音、烧字幕，不用 LLM，结果可重复</td><td><span class="p0">P0</span></td></tr>
+    <tr><td>剪辑工程导出</td><td>时间线转成剪映、达芬奇、Premiere 能导入的工程，方便工作室再微调</td><td><span class="p1">P1</span></td></tr>
+    <tr><td>游戏帧出口</td><td>抠像、选循环、补接缝、导出图集和锚点 JSON，带实际像素大小预览</td><td><span class="p0">P0</span></td></tr>
+  </table></div>
+
+  <h3>5.6 经验库</h3>
+  <div class="tbl"><table>
+    <tr><th>需求</th><th>说明</th><th>优先级</th></tr>
+    <tr><td>规则条目</td><td>作用范围（工作室、流程、组件、资产）、什么时候生效、怎么做、为什么、出处</td><td><span class="p0">P0</span></td></tr>
+    <tr><td>自动生效</td><td>提示词组件自动注入相关规则；代码组件可读取</td><td><span class="p0">P0</span></td></tr>
+    <tr><td>规则检查</td><td>规则可挂检查：如提示词里出现 revealing 就报警、封面平均亮度过低就报警</td><td><span class="p1">P1</span></td></tr>
+    <tr><td>返工即沉淀</td><td>审片返工时，原因可以一键存成规则，挂到对应组件上</td><td><span class="p1">P1</span></td></tr>
+  </table></div>
+
+  <h3>5.7 账本与权限</h3>
+  <div class="tbl"><table>
+    <tr><th>需求</th><th>说明</th><th>优先级</th></tr>
+    <tr><td>运行前报价</td><td>运行前列出要花钱的步骤、条数、预估金额，批准后才开始</td><td><span class="p0">P0</span></td></tr>
+    <tr><td>账本</td><td>按项目、流程、组件、成员统计实际花费、GPU 秒数、抢机等待时间</td><td><span class="p0">P0</span></td></tr>
+    <tr><td>预算</td><td>项目和成员可设预算，超出要负责人批准</td><td><span class="p1">P1</span></td></tr>
+    <tr><td>角色权限</td><td>负责人（批准、改连接）、创作者（运行、审片）、搭建者（写组件、改经验）</td><td><span class="p1">P1</span></td></tr>
+  </table></div>
+
+  <h2><span class="no">06</span>关键场景</h2>
+  <h3>场景 A：按模板做一集 Ollie</h3>
+  <ol>
+    <li>创作者从"Ollie 一集"模板开项目，填选题。</li>
+    <li>剧本、配音、时间线依次产出，导演在时间线后批准。</li>
+    <li>运行前弹出报价：故事板和封面几张、H3 多少条镜头乘几个种子、约多少 GPU 分钟和费用。批准后开始。</li>
+    <li>平台给 5090 上锁并开机；抢不到就按策略重试或换备用机，等待时间进账本。</li>
+    <li>H3 批量生成，口型自动打分，穿帮初筛标出可疑镜头。</li>
+    <li>审片：两个种子并排，选用或返工。返工原因（如"胡萝卜悬空"）可以存成规则。</li>
+    <li>只重跑返工的镜头，渲染成片，出封面，打包到发布箱。</li>
+  </ol>
+  <h3>场景 B：接了一个新商单（四格漫画）</h3>
+  <ol>
+    <li>负责人复制已有流程，保留"写剧本""生图""审核""交付"这几个已有组件。</li>
+    <li>搭建者新写两个组件："分格描述"（提示词组件）和"气泡排字"（代码组件），并注册新类型 <code>comic_page</code>。</li>
+    <li>角色、画风、经验库直接沿用，第一次就能跑。</li>
+  </ol>
+  <h3>场景 C：接入一个新模型</h3>
+  <ol>
+    <li>搭建者在"连接"里填上新服务的 Key，或者添加它的 MCP 服务器。</li>
+    <li>用导入向导把它的工具生成为组件草稿，补好类型对应关系。</li>
+    <li>在画板上把它替换掉旧的生图组件，对比两边产出和费用。</li>
+  </ol>
+
+  <h2><span class="no">07</span>竞品与差异</h2>
+  <div class="tbl"><table>
+    <tr><th>类别</th><th>代表</th><th>和我们的区别</th></tr>
+    <tr><td>大厂节点画布</td><td>Figma Weave、Krea Nodes、Flora、Freepik Spaces、Higgsfield Canvas</td><td>按媒介组织，以项目为单位；多数走平台积分，不能自带 Key，更不能自带 GPU</td></tr>
+    <tr><td>国内无限画布</td><td>LibTV、TapNow、无凡 AI</td><td>覆盖剧本到成片，形态最接近；模型由平台提供，经验和流程不跨业务沉淀</td></tr>
+    <tr><td>开源自带 Key</td><td>NodeTool、OpenCanvas、MoodNode</td><td>已经做到"模型和 Key 由用户决定"，但没有 GPU 生命周期、审批记账、经验库和交付出口</td></tr>
+    <tr><td>底层工具</td><td>ComfyUI、Dify、n8n</td><td>什么都能接但太技术化；ComfyUI 工作流可以作为我们的代码组件导入</td></tr>
+  </table></div>
+  <p><b>我们的差异</b>：以工作室为单位（资源、资产、经验、流程跨业务复用）；自带 GPU 并管好它；花钱前报价、按步记账；经验库越用越准；能直接出交付物（成片、剪辑工程、游戏图集）。</p>
+  <p class="hint" style="color:var(--muted);font-size:13px">竞品信息来自 2026-11-06 的网络检索，多为厂商自述，未逐一试用核实。</p>
+
+  <h2><span class="no">08</span>非功能需求</h2>
+  <ul>
+    <li><b>部署</b>：支持装在工作室自己的服务器或云账号上（私有部署）。我们托管的版本以后再定。</li>
+    <li><b>可靠</b>：有费用的任务只提交一次；断线后按任务 id 取回，不重复提交；任何失败都要说清楚停在哪一步、花了多少。</li>
+    <li><b>安全</b>：密钥不出保险库；组件界面跑在沙箱里，不能读密钥，不能随便访问外网。</li>
+    <li><b>可追溯</b>：每个产出都能查到是哪个组件、哪个版本、哪些输入、谁批准的。</li>
+  </ul>
+
+  <h2><span class="no">09</span>商业模式（初步）</h2>
+  <ul>
+    <li>不赚生成差价：模型和 GPU 费用由工作室直接付给供应商。</li>
+    <li>收入来自：平台订阅（按工作室或席位）、搭建服务（接入连接、做流程模板、写组件）、模板和组件。</li>
+    <li>前期先以"工作室工作流搭建服务"切入：先帮 1–2 个熟悉的团队免费试点，愿意续费再定价。</li>
+  </ul>
+
+  <h2><span class="no">10</span>里程碑</h2>
+  <div class="tbl"><table>
+    <tr><th>阶段</th><th>内容</th><th>完成标准</th></tr>
+    <tr><td>M0 规范</td><td>定数据类型、组件清单、连接四类、经验条目格式</td><td>hipp 评审通过</td></tr>
+    <tr><td>M1 游戏帧骨架</td><td>用游戏帧流程跑通"组件 + 类型 + GPU 锁 + 报价 + 审批 + 账本"，命令行即可</td><td>再做 3 个游戏资产，记下成本、返工轮数、人工时间、等机时间</td></tr>
+    <tr><td>M2 Ollie 流程</td><td>搬入 Ollie 流程，验证组件复用、部分重跑、时间线渲染</td><td>重新渲染出的片和第04集现有成片一致</td></tr>
+    <tr><td>M3 画板</td><td>画板、模块板、组件自带界面、自定义组件编辑</td><td>团队成员不靠 Claude Code 也能独立跑一集</td></tr>
+    <tr><td>M4 试点</td><td>1–2 个外部小团队试用</td><td>团队自己写出至少 1 个自定义组件；愿意续费</td></tr>
+  </table></div>
+
+  <h2><span class="no">11</span>成功指标</h2>
+  <ul>
+    <li>每分钟成片的总成本（模型 + GPU）和人工时</li>
+    <li>每条流程平均返工轮数，以及上线经验库后的变化</li>
+    <li>抢机等待时间占总时长的比例</li>
+    <li>组件复用率：新流程里复用已有组件的比例</li>
+    <li>从"想到一个新业务"到"第一次跑通"所用的时间</li>
+  </ul>
+
+  <h2><span class="no">12</span>风险与待定问题</h2>
+  <ul>
+    <li><b>太自由反而不会用</b>：必须自带跑通过的模板，新用户先改模板，不从空白开始。</li>
+    <li><b>自定义组件质量参差</b>：靠类型校验和输出检查兜底。</li>
+    <li class="warn"><b>许可证</b>：H3 社区许可的商用、替他人托管、地区限制尚未读原文核实，对外收费前必须确认；国内生成式 AI 的备案和标识要求也要问清楚。</li>
+    <li><b>待定</b>：私有部署还是托管；要不要让 Agent 根据目标自动拼流程（建议模板稳定后再做）；工作室之间能否分享组件和经验；能否直接用 Claude Code 的 Skill 和 MCP 作为组件格式。</li>
+  </ul>
+
+  <h2><span class="no">附</span>内置数据类型</h2>
+  <div class="tbl"><table>
+    <tr><th>类型</th><th>基础</th><th>主要字段</th><th>现有实例</th></tr>
+    <tr><td><code>character</code> 角色</td><td>json</td><td>名称、设定图、特征清单、音色</td><td>V4_Ollie、青衣剑修母图</td></tr>
+    <tr><td><code>script</code> 剧本</td><td>json</td><td>场景、动作、台词</td><td>第04集剧本</td></tr>
+    <tr><td><code>lines</code> 台词表</td><td>json</td><td>角色、原文、译文、语气、音频、时长</td><td>配音与参考音频.md</td></tr>
+    <tr><td><code>timeline</code> 时间线</td><td>json</td><td>镜头轨、音频轨、字幕轨</td><td>第04集 source/timeline.json</td></tr>
+    <tr><td><code>storyboard</code> 故事板</td><td>image</td><td>每格编号、对应镜头、裁切坐标</td><td>storyboard_A_v3</td></tr>
+    <tr><td><code>shot_spec</code> 镜头说明</td><td>json</td><td>提示词、参考图、时长、参考音频、种子</td><td>镜头清单.tsv 的一行</td></tr>
+    <tr><td><code>shot_take</code> 镜头成片</td><td>video</td><td>种子、口型分、审片结论</td><td>h3输出/*.mp4</td></tr>
+    <tr><td><code>frame_seq</code> 帧序列</td><td>list&lt;image&gt;</td><td>fps、循环区间、抠像参数</td><td>透明帧/</td></tr>
+    <tr><td><code>atlas</code> 图集</td><td>image</td><td>行列、单格尺寸、锚点、时序</td><td>atlas_5x5_384 + frames.json</td></tr>
+    <tr><td><code>deliverable</code> 交付包</td><td>file</td><td>文件清单、规格、哈希、说明</td><td>发布箱里的整期文件夹</td></tr>
+  </table></div>
+  <p>组件清单、三档组件和画板代码的写法示例见同目录的 <code>规范草案_v0.1.md（资料包 03）</code>。</p>
+  <a class="cta" href="#proto">打开可点原型 →</a>
+</article>
+</main>
+
+<!-- ======================= 原型 ======================= -->
+<section id="proto" hidden>
+  <div class="bar wrap">
+    <span class="ws">小麦工作室 <span>/ 项目</span></span>
+    <select id="flowSel" aria-label="切换流程模板">
+      <option value="ollie">Ollie 第05集（模板：Ollie 一集）</option>
+      <option value="game">青衣剑修·奔跑（模板：游戏动作帧）</option>
+      <option value="comic">商单试做（新流程：四格漫画）</option>
+    </select>
+    <span class="demo">原型 · 示例数据</span>
+    <button class="pbtn" id="btnCustom">＋ 自定义组件</button>
+    <button class="pbtn go" id="btnRun">运行</button>
+    <span class="ledger">本次 <b id="ledRun">¥0.00</b> · 本月 <b id="ledMonth">¥38.40</b></span>
+  </div>
+  <div class="protowrap">
+  <div class="work">
+    <nav class="rail" aria-label="工作室">
+      <button class="on" data-drawer="" title="画板"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2" y="3" width="6" height="5" rx="1"/><rect x="12" y="12" width="6" height="5" rx="1"/><path d="M8 5.5h3a2 2 0 0 1 2 2V12"/></svg>画板</button>
+      <button data-drawer="conn" title="连接"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 12l4-4M6.5 9.5l-2 2a3 3 0 0 0 4 4l2-2M13.5 10.5l2-2a3 3 0 0 0-4-4l-2 2"/></svg>连接</button>
+      <button data-drawer="asset" title="资产"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="10" cy="7" r="3"/><path d="M4 17c1-3 3.5-4.5 6-4.5s5 1.5 6 4.5"/></svg>资产</button>
+      <button data-drawer="rule" title="经验"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M5 3h10v14l-5-3-5 3z"/></svg>经验</button>
+      <button data-drawer="ledger" title="账本"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 16V9M10 16V4M16 16v-5"/></svg>账本</button>
+    </nav>
+    <div class="canvasbox" id="canvasbox" aria-label="画板">
+      <span class="canvas-label" id="canvasLabel">画板</span>
+      <div class="world" id="world"><svg class="edges" id="edges"></svg></div>
+    </div>
+    <aside class="panel" aria-label="模块板和流程板">
+      <div class="ptabs" role="tablist">
+        <button data-pt="lib" class="on">模块板</button>
+        <button data-pt="flow">流程板</button>
+        <button data-pt="insp">检查器</button>
+      </div>
+      <div class="pbody" id="pbody"></div>
+    </aside>
+  </div>
+  <div id="drawer" class="drawer" hidden></div>
+  <div id="modal" class="modal" hidden><div class="mbox" id="mbox"></div></div>
+  <div id="toast" class="toast" hidden></div>
+  </div>
+</section>
+
+<script>
+(function(){
+/* ---------- 视图切换 ---------- */
+const prd=document.getElementById('prd'), proto=document.getElementById('proto');
+function route(){
+  const h=location.hash.replace('#','')||'prd';
+  const isProto=h==='proto';
+  prd.hidden=isProto; proto.hidden=!isProto;
+  document.getElementById('tab-prd').classList.toggle('on',!isProto);
+  document.getElementById('tab-proto').classList.toggle('on',isProto);
+  if(isProto) requestAnimationFrame(drawEdges);
+}
+window.addEventListener('hashchange',route);
+
+/* ---------- 类型 ---------- */
+const T={
+  character:{n:'角色',c:'#ff9e7a'}, script:{n:'剧本',c:'#8fb3ff'}, lines:{n:'台词表',c:'#5fd4c4'},
+  timeline:{n:'时间线',c:'#f2b84b'}, storyboard:{n:'故事板',c:'#b9e05a'}, image:{n:'图片',c:'#7fd66b'},
+  text:{n:'文本',c:'#c8c8c0'}, shot_spec:{n:'镜头说明',c:'#d2b6ff'}, shot_take:{n:'镜头成片',c:'#a77bff'},
+  video:{n:'视频',c:'#8a6cff'}, frame_seq:{n:'帧序列',c:'#ff7ab8'}, atlas:{n:'图集',c:'#ff5fa2'},
+  comic_page:{n:'漫画页',c:'#ffd36b'}, deliverable:{n:'交付包',c:'#e8e8e8'}, any:{n:'任意',c:'#9a9c92'}
+};
+const SUB={shot_take:'video',storyboard:'image',atlas:'image',comic_page:'image',character:'image'};
+const fits=(o,i)=>i==='any'||o==='any'||o===i||SUB[o]===i;
+
+/* ---------- 组件库 ---------- */
+const TIER={asset:['资产','t-asset'],llm:['LLM','t-llm'],conn:['连接器','t-conn'],gpu:['GPU','t-gpu'],code:['代码','t-code'],gate:['审批','t-gate'],custom:['自定义','t-custom']};
+const C={
+  'asset.character':{n:'角色库',tier:'asset',ins:[],outs:[['角色','character']],d:'从资产库取角色设定（设定图、特征、音色）'},
+  'llm.script':{n:'写剧本',tier:'llm',ins:[['角色','character']],outs:[['剧本','script']],d:'提示词组件：按选题和角色写分场剧本',model:'Claude（工作室 Key）'},
+  'conn.tts':{n:'配音',tier:'conn',ins:[['剧本','script'],['角色','character']],outs:[['台词表','lines']],d:'连接器：ElevenLabs，逐句生成并记录时长',cost:0.0,costNote:'按套餐额度'},
+  'llm.timeline':{n:'时间线编排',tier:'llm',ins:[['剧本','script'],['台词','lines']],outs:[['时间线','timeline']],d:'提示词组件：只输出时间线 JSON（镜头、音频、字幕三条轨）',model:'Claude（工作室 Key）'},
+  'conn.storyboard':{n:'九宫格故事板',tier:'conn',ins:[['时间线','timeline'],['角色','character']],outs:[['故事板','storyboard']],d:'连接器：Seedream，按时间线出九宫格，可单格重出',cost:0.6,costNote:'2 张 × ¥0.3',map:true},
+  'code.shotspec':{n:'镜头说明',tier:'code',ins:[['时间线','timeline'],['故事板','storyboard']],outs:[['镜头说明','shot_spec']],d:'代码组件：现 make_prompts.py，生成每个镜头的提示词和参考图'},
+  'gpu.h3':{n:'H3 参考图生视频',tier:'gpu',ins:[['镜头','shot_spec'],['参考图','image']],outs:[['镜头成片','shot_take']],d:'代码组件 + GPU：FastH3 Omni 8 步，跑在优云智算 5090',map:true,ui:'seeds'},
+  'code.lipsync':{n:'口型打分',tier:'code',ins:[['镜头','shot_take'],['台词','lines']],outs:[['镜头成片','shot_take']],d:'代码组件：现 align_lines.py，给每条打口型分'},
+  'llm.continuity':{n:'穿帮初筛',tier:'llm',ins:[['镜头','shot_take']],outs:[['镜头成片','shot_take']],d:'提示词组件（看图模型）：抽帧找多出物体、悬空、穿模',model:'看图模型（工作室选）'},
+  'gate.review':{n:'审核',tier:'gate',ins:[['待审','any']],outs:[['通过','any']],d:'审批节点：界面由上游数据类型决定（镜头→并排选种子；帧序列→循环预览）'},
+  'code.render':{n:'渲染成片',tier:'code',ins:[['时间线','timeline'],['镜头','shot_take']],outs:[['成片','video']],d:'代码组件：现 edit.py，照时间线拼接、放大、混音、烧字幕；也可导出剪辑工程'},
+  'conn.image':{n:'生图（Seedream）',tier:'conn',ins:[['提示词','text'],['参考图','image']],outs:[['图片','image']],d:'连接器：Seedream 通用生图',cost:0.3,costNote:'1 张 × ¥0.3',map:true},
+  'code.covertext':{n:'封面排字',tier:'code',ins:[['底图','image']],outs:[['封面','image']],d:'代码组件：现 cover.py，提亮后排标题'},
+  'code.deliver':{n:'交付包',tier:'code',ins:[['主文件','any'],['封面','image']],outs:[['交付包','deliverable']],d:'代码组件：打包到发布箱，写哈希和规格'},
+  'code.keycanvas':{n:'品红底母图',tier:'code',ins:[['角色','character']],outs:[['参考图','image']],d:'代码组件：母图等比缩放到 1376×768 品红底，记录坐标'},
+  'llm.motion':{n:'动作描述',tier:'llm',ins:[['角色','character']],outs:[['镜头说明','shot_spec']],d:'提示词组件：把动作需求写成 H3 提示词',model:'Claude（工作室 Key）'},
+  'code.chroma':{n:'抠像',tier:'code',ins:[['镜头','shot_take']],outs:[['帧序列','frame_seq']],d:'代码组件：品红抠像、反混合、去溢色'},
+  'code.loop':{n:'选循环＋补接缝',tier:'code',ins:[['帧序列','frame_seq']],outs:[['帧序列','frame_seq']],d:'代码组件：按外观和动作速度选循环区间，光流补首尾接缝'},
+  'code.atlas':{n:'图集导出',tier:'code',ins:[['帧序列','frame_seq']],outs:[['图集','atlas']],d:'代码组件：5×5 图集 + 锚点 JSON + 90px 预览'},
+  'llm.panels':{n:'分格描述',tier:'llm',ins:[['剧本','script']],outs:[['画面描述','text']],d:'提示词组件（新）：把剧本拆成四格画面',model:'Claude（工作室 Key）',isNew:true},
+  'code.bubble':{n:'气泡排字',tier:'code',ins:[['画面','image'],['剧本','script']],outs:[['漫画页','comic_page']],d:'代码组件（新）：拼四格、排对白气泡',isNew:true}
+};
+const LIBGROUPS=[
+  ['资产',['asset.character']],
+  ['LLM · 提示词组件',['llm.script','llm.timeline','llm.continuity','llm.motion','llm.panels']],
+  ['生成 · 连接器组件',['conn.tts','conn.storyboard','conn.image']],
+  ['GPU',['gpu.h3']],
+  ['处理 · 代码组件',['code.shotspec','code.lipsync','code.keycanvas','code.chroma','code.loop','code.bubble']],
+  ['审批',['gate.review']],
+  ['出口',['code.render','code.covertext','code.atlas','code.deliver']],
+  ['自定义',[]]
+];
+
+/* ---------- 流程 ---------- */
+const FLOWS={
+ ollie:{label:'Ollie 一集',nodes:[
+  ['ch','asset.character',30,40],['sc','llm.script',30,300],['tts','conn.tts',280,300],['tl','llm.timeline',530,200],
+  ['sb','conn.storyboard',780,40],['ss','code.shotspec',780,300],['h3','gpu.h3',1030,170],['lip','code.lipsync',1280,170],
+  ['ct','llm.continuity',1530,170],['rv','gate.review',1780,170],['rd','code.render',1530,450],['img','conn.image',280,580],
+  ['cv','code.covertext',530,600],['dl','code.deliver',1780,480]],
+  edges:[['ch',0,'sc',0],['sc',0,'tts',0],['ch',0,'tts',1],['sc',0,'tl',0],['tts',0,'tl',1],['tl',0,'sb',0],['ch',0,'sb',1],
+   ['tl',0,'ss',0],['sb',0,'ss',1],['ss',0,'h3',0],['ch',0,'h3',1],['h3',0,'lip',0],['tts',0,'lip',1],['lip',0,'ct',0],
+   ['ct',0,'rv',0],['tl',0,'rd',0],['rv',0,'rd',1],['ch',0,'img',1],['img',0,'cv',0],['rd',0,'dl',0],['cv',0,'dl',1]],
+  est:[['九宫格故事板 · Seedream','2 张',0.6],['H3 · 5090','12 镜头 × 2 种子，约 44 GPU 分钟',2.86],['生图 · 封面底图','1 张',0.3],['配音 · ElevenLabs','约 40 句','套餐额度']]},
+ game:{label:'游戏动作帧',nodes:[
+  ['ch','asset.character',30,140],['kc','code.keycanvas',280,40],['mo','llm.motion',280,280],['h3','gpu.h3',530,150],
+  ['ck','code.chroma',780,150],['lp','code.loop',1030,150],['rv','gate.review',1280,150],['at','code.atlas',1530,150]],
+  edges:[['ch',0,'kc',0],['ch',0,'mo',0],['mo',0,'h3',0],['kc',0,'h3',1],['h3',0,'ck',0],['ck',0,'lp',0],['lp',0,'rv',0],['rv',0,'at',0]],
+  est:[['H3 · 5090','1 条 × 1 种子，约 2 GPU 分钟 + 开机',0.45]]},
+ comic:{label:'四格漫画',nodes:[
+  ['ch','asset.character',30,60],['sc','llm.script',30,320],['pn','llm.panels',280,320],['img','conn.image',530,180],
+  ['bb','code.bubble',780,240],['rv','gate.review',1030,240],['dl','code.deliver',1280,240]],
+  edges:[['ch',0,'sc',0],['sc',0,'pn',0],['pn',0,'img',0],['ch',0,'img',1],['img',0,'bb',0],['sc',0,'bb',1],['bb',0,'rv',0],['rv',0,'dl',0]],
+  est:[['生图 · Seedream','4 格 × 1 张',1.2]]}
+};
+const usage={}; Object.values(FLOWS).forEach(f=>{new Set(f.nodes.map(n=>n[1])).forEach(id=>usage[id]=(usage[id]||0)+1)});
+
+let RULES=[
+  {s:'gpu.h3',w:'镜头里有拉、拔、推等大动作',d:'改成侧面机位，故事板补一格动作进行到一半的画面',src:'第04集 S14'},
+  {s:'gpu.h3',w:'写提示词时',d:'别写 revealing、nothing holding，H3 会按字面去演',src:'第04集 v2–v3'},
+  {s:'studio',w:'任何要花钱的步骤',d:'运行前报数量和费用，等批准；有费用的任务不自动重试',src:'hipp 定的规矩'},
+  {s:'code.covertext',w:'出封面时',d:'用单独生成的底图，排字前先提亮，要明亮阳光',src:'第04集封面'},
+  {s:'asset.character',w:'用到 Ollie 时',d:'Ollie 戴绿色领巾，Seedream 常漏，交付前检查',src:'第04集封面'},
+  {s:'code.keycanvas',w:'游戏帧抠像',d:'用纯 #FF00FF 品红底，母图等比缩放并记录坐标',src:'青衣剑修 v1'},
+  {s:'conn.storyboard',w:'同一场景多格',d:'先定底图再改人物，背景才一致',src:'故事板经验'}
+];
+
+/* ---------- 状态 ---------- */
+let flowKey='ollie', nodes={}, edges=[], sel=null, pending=null, ptab='lib', running=false, runCost=0, month=38.40, uid=0, customLib=[];
+const world=document.getElementById('world'), svg=document.getElementById('edges'), pbody=document.getElementById('pbody');
+
+function loadFlow(k){
+  flowKey=k; nodes={}; edges=[]; sel=null; pending=null; runCost=0; setLed();
+  world.querySelectorAll('.node').forEach(n=>n.remove());
+  FLOWS[k].nodes.forEach(([id,cid,x,y])=>addNode(cid,x,y,id));
+  FLOWS[k].edges.forEach(([a,ap,b,bp])=>edges.push({a,ap,b,bp}));
+  document.getElementById('canvasLabel').textContent='画板 · '+FLOWS[k].label;
+  drawEdges(); renderPanel();
+}
+function esc(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function addNode(cid,x,y,id){
+  id=id||('n'+(++uid)); const c=C[cid]; const [tn,tc]=TIER[c.tier];
+  const el=document.createElement('div'); el.className='node'; el.dataset.id=id; el.style.left=x+'px'; el.style.top=y+'px';
+  const ports=(arr,dir)=>arr.map((p,i)=>`<div class="port ${dir}" data-dir="${dir}" data-i="${i}" style="--c:${T[p[1]].c}"><i></i><span>${esc(p[0])} · <em>${T[p[1]].n}</em></span></div>`).join('');
+  el.innerHTML=`<div class="nh"><span class="tier ${tc}">${tn}</span><b>${esc(c.n)}</b>${c.map?'<span class="mapx">×N</span>':''}${usage[cid]>1?'<span class="reuse" title="多个流程共用">复用</span>':''}</div>
+   <div class="nb">${ports(c.ins,'in')}${ports(c.outs,'out')}</div>
+   <div class="nf"><span class="st">待运行</span><span class="cost">${c.cost!==undefined?(c.cost?'≈¥'+c.cost.toFixed(2):c.costNote):(cid==='gpu.h3'?gpuEst():'')}</span></div>`;
+  world.appendChild(el); nodes[id]={id,cid,el,state:'idle'};
+  bindNode(el); return id;
+}
+function gpuEst(){const e=FLOWS[flowKey].est.find(r=>r[0].startsWith('H3'));return e?'≈¥'+e[2].toFixed(2):''}
+function setState(id,s,txt){const n=nodes[id]; if(!n)return; n.state=s; n.el.className='node s-'+s+(sel===id?' sel':''); n.el.querySelector('.st').textContent=txt}
+
+/* ---------- 连线 ---------- */
+function portPos(id,dir,i){
+  const n=nodes[id]; if(!n) return null;
+  const dot=n.el.querySelector(`.port.${dir}[data-i="${i}"] i`); if(!dot) return null;
+  const r=dot.getBoundingClientRect(), w=world.getBoundingClientRect();
+  return [r.left+r.width/2-w.left, r.top+r.height/2-w.top];
+}
+function drawEdges(){
+  let h='';
+  edges.forEach(e=>{
+    const p=portPos(e.a,'out',e.ap), q=portPos(e.b,'in',e.bp); if(!p||!q) return;
+    const t=C[nodes[e.a].cid].outs[e.ap][1]; const dx=Math.max(40,Math.abs(q[0]-p[0])/2);
+    h+=`<path d="M${p[0]},${p[1]} C${p[0]+dx},${p[1]} ${q[0]-dx},${q[1]} ${q[0]},${q[1]}" stroke="${T[t].c}" stroke-opacity=".75" stroke-width="2" fill="none"/>`;
+  });
+  svg.innerHTML=h;
+}
+
+/* ---------- 交互：拖动、选择、连线 ---------- */
+function bindNode(el){
+  const id=el.dataset.id, head=el.querySelector('.nh');
+  head.addEventListener('pointerdown',ev=>{
+    ev.preventDefault(); select(id);
+    const sx=ev.clientX, sy=ev.clientY, ox=parseFloat(el.style.left), oy=parseFloat(el.style.top);
+    head.setPointerCapture(ev.pointerId);
+    const mv=e=>{el.style.left=Math.max(0,ox+e.clientX-sx)+'px'; el.style.top=Math.max(0,oy+e.clientY-sy)+'px'; drawEdges()};
+    const up=()=>{head.removeEventListener('pointermove',mv); head.removeEventListener('pointerup',up)};
+    head.addEventListener('pointermove',mv); head.addEventListener('pointerup',up);
+  });
+  el.addEventListener('click',ev=>{
+    const port=ev.target.closest('.port');
+    if(!port){select(id);return}
+    const dir=port.dataset.dir, i=+port.dataset.i;
+    if(dir==='out'){ clearPending(); pending={id,i,port}; port.classList.add('pending'); toast('已选输出端口，再点一个输入端口完成连线'); return; }
+    if(!pending){ toast('先点上游节点右侧的输出端口'); return; }
+    if(pending.id===id){ toast('不能连到自己'); clearPending(); return; }
+    const ot=C[nodes[pending.id].cid].outs[pending.i][1], it=C[nodes[id].cid].ins[i][1];
+    if(!fits(ot,it)){ toast(`类型不匹配：「${T[ot].n}」不能接到「${T[it].n}」，需要插一个转换组件`); clearPending(); return; }
+    edges=edges.filter(e=>!(e.b===id&&e.bp===i)); edges.push({a:pending.id,ap:pending.i,b:id,bp:i});
+    clearPending(); drawEdges(); markStale(id); toast(`已连接：${T[ot].n} → ${T[it].n}`);
+  });
+}
+function clearPending(){ if(pending){pending.port.classList.remove('pending'); pending=null} }
+function select(id){
+  sel=id; Object.values(nodes).forEach(n=>n.el.classList.toggle('sel',n.id===id));
+  ptab='insp'; renderPanel();
+}
+function downstream(id,acc=new Set()){ edges.filter(e=>e.a===id).forEach(e=>{ if(!acc.has(e.b)){acc.add(e.b); downstream(e.b,acc)} }); return acc }
+function markStale(id){ [id,...downstream(id)].forEach(n=>{ if(nodes[n]&&nodes[n].state==='done') setState(n,'stale','过期，待重跑') }) }
+
+/* 从模块板拖到画板 */
+const box=document.getElementById('canvasbox');
+box.addEventListener('dragover',e=>e.preventDefault());
+box.addEventListener('drop',e=>{
+  e.preventDefault(); const cid=e.dataTransfer.getData('text/plain'); if(!C[cid]) return;
+  const w=world.getBoundingClientRect(); const id=addNode(cid,Math.max(0,e.clientX-w.left-100),Math.max(0,e.clientY-w.top-20));
+  select(id); toast(`已添加「${C[cid].n}」，点它的端口来连线`);
+});
+box.addEventListener('click',e=>{ if(e.target===box||e.target===world){ clearPending() } });
+document.addEventListener('keydown',e=>{ if((e.key==='Delete'||e.key==='Backspace')&&sel&&!proto.hidden&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) removeNode(sel) });
+function removeNode(id){ const n=nodes[id]; if(!n)return; n.el.remove(); delete nodes[id]; edges=edges.filter(e=>e.a!==id&&e.b!==id); sel=null; drawEdges(); renderPanel(); }
+
+/* ---------- 右侧面板 ---------- */
+document.querySelectorAll('.ptabs button').forEach(b=>b.onclick=()=>{ptab=b.dataset.pt; renderPanel()});
+function chip(t){return `<span class="chip" style="--c:${T[t].c}"><i></i>${T[t].n}</span>`}
+function renderPanel(){
+  document.querySelectorAll('.ptabs button').forEach(b=>b.classList.toggle('on',b.dataset.pt===ptab));
+  if(ptab==='lib') pbody.innerHTML=libHTML();
+  else if(ptab==='flow') pbody.innerHTML=flowHTML();
+  else pbody.innerHTML=inspHTML();
+  pbody.querySelectorAll('.libitem').forEach(li=>{
+    li.addEventListener('dragstart',e=>e.dataTransfer.setData('text/plain',li.dataset.cid));
+    li.addEventListener('dblclick',()=>{const id=addNode(li.dataset.cid,60+Math.random()*200,560); select(id)});
+  });
+  pbody.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>act(b.dataset.act,b));
+}
+function libHTML(){
+  const groups=LIBGROUPS.map(([g,ids])=>[g,g==='自定义'?customLib:ids]);
+  return `<p class="hint">拖到左边画板上（或双击添加）。端口颜色代表数据类型，类型对得上才能连。</p><div class="lib">`+
+   groups.map(([g,ids])=>`<h4>${g}</h4>`+(ids.length?ids.map(cid=>{const c=C[cid],[tn,tc]=TIER[c.tier];
+     return `<div class="libitem" draggable="true" data-cid="${cid}"><span class="tier ${tc}">${tn}</span><span class="n">${esc(c.n)}<small>${c.ins.map(p=>T[p[1]].n).join('、')||'—'} → ${c.outs.map(p=>T[p[1]].n).join('、')}</small></span>${usage[cid]>1?'<span class="reuse">复用</span>':''}</div>`}).join(''):
+     `<p class="hint">还没有。点「＋ 自定义组件」写一个：一段说明、一份接口配置或一段代码都行。</p>`)).join('')+`</div>`;
+}
+function flowHTML(){
+  const f=FLOWS[flowKey]; const ids=Object.keys(nodes);
+  const reused=new Set(ids.map(i=>nodes[i].cid).filter(c=>usage[c]>1));
+  const total=new Set(ids.map(i=>nodes[i].cid));
+  return `<p><b>${f.label}</b> · ${ids.length} 个节点</p>
+   <p class="hint">用到 ${total.size} 种组件，其中 <b class="ok">${reused.size}</b> 种和其他流程共用。换业务时，连接、资产、经验和这些组件都接着用。</p>
+   <ul class="steps">${ids.map(i=>{const n=nodes[i],c=C[n.cid];return `<li><span class="tier ${TIER[c.tier][1]}">${TIER[c.tier][0]}</span><span class="n">${esc(c.n)}${usage[n.cid]>1?' <span class="reuse">复用</span>':''}${c.isNew?' <span class="reuse" style="color:var(--p-amber);border-color:#5a4a22">新</span>':''}</span><span class="c">${esc(n.el.querySelector('.st').textContent)}</span></li>`}).join('')}</ul>
+   <div class="sec"><h5>流程模板</h5><p class="hint">另存为模板后，新项目可以直接复制这条流程。模板带版本号，改动不会影响已经在跑的项目。</p><button class="pbtn" data-act="saveTpl">另存为模板</button></div>`;
+}
+function rulesFor(cid){return RULES.filter(r=>r.s===cid||r.s==='studio')}
+function inspHTML(){
+  if(!sel||!nodes[sel]) return `<p class="hint">在画板上点一个节点，这里显示它的输入输出、绑定的连接、预估费用和生效的经验。</p>`;
+  const n=nodes[sel], c=C[n.cid], [tn,tc]=TIER[c.tier];
+  let h=`<p><span class="tier ${tc}">${tn}</span> <b style="font-size:15px">${esc(c.n)}</b></p><p class="hint">${esc(c.d)}</p>
+   <dl class="kv"><dt>输入</dt><dd>${c.ins.map(p=>chip(p[1])).join('')||'—'}</dd><dt>输出</dt><dd>${c.outs.map(p=>chip(p[1])).join('')}</dd>`;
+  if(c.model) h+=`<dt>模型</dt><dd>${esc(c.model)}</dd>`;
+  if(c.tier==='gpu') h+=`<dt>连接</dt><dd>优云智算 RTX 5090 · 独占锁 · 空闲 5 分钟自动停机 · 止损 15 分钟</dd><dt>费用</dt><dd>${gpuEst()}（开机时实时查价）</dd><dt>重试</dt><dd>不自动重试</dd>`;
+  else if(c.cost!==undefined) h+=`<dt>费用</dt><dd>${c.cost?'≈¥'+c.cost.toFixed(2)+'（'+c.costNote+'）':c.costNote}</dd>`;
+  if(usage[n.cid]>1) h+=`<dt>复用</dt><dd class="ok">${usage[n.cid]} 条流程在用</dd>`;
+  h+=`</dl>`;
+  const rs=rulesFor(n.cid);
+  h+=`<div class="sec"><h5>生效的经验（${rs.length}）</h5>${rs.map(r=>`<div class="rule">${esc(r.d)}<small>${esc(r.w)} · 出处：${esc(r.src)}</small></div>`).join('')}</div>`;
+  if(n.cid==='gate.review') h+=reviewHTML(n);
+  h+=`<div class="sec" style="display:flex;gap:6px;flex-wrap:wrap"><button class="pbtn" data-act="rerun">只重跑这一步和下游</button><button class="pbtn ghost" data-act="code">查看组件代码</button><button class="pbtn ghost" data-act="del">删除节点</button></div>`;
+  return h;
+}
+function reviewHTML(n){
+  const waiting=n.state==='wait';
+  let body='';
+  if(flowKey==='ollie'){
+    const shots=[['S07 要帮忙吗',.99,1.00,false],['S12 一起拔',.99,.98,false],['S14 拔出来了',1.00,.99,true],['S15 摔倒大笑',.99,.99,false]];
+    body=`<p class="hint">审片界面由上游类型「镜头成片」决定：同一镜头两个种子并排，下方是口型分。红框是穿帮初筛标出的可疑镜头。</p>`+
+     shots.map(([s,a,b,f],k)=>`<div><b>${s}</b>${f?' <span class="flagtxt">初筛：胡萝卜可能悬空</span>':''}<div class="seeds">
+      <div class="take ${k!==2?'on':''} ${f?'flag':''}" data-act="pick"><div class="vid"></div><div class="m"><span>种子 A</span><span>口型 ${a.toFixed(2)}</span></div></div>
+      <div class="take ${k===2?'on':''}" data-act="pick"><div class="vid" style="filter:hue-rotate(-12deg)"></div><div class="m"><span>种子 B</span><span>口型 ${b.toFixed(2)}</span></div></div></div></div>`).join('');
+  } else if(flowKey==='game'){
+    body=`<p class="hint">审核界面由上游类型「帧序列」决定：90px 实际大小、棋盘透明底、原速循环。</p>
+     <div class="loopbox"><div class="checker"><div class="sword"></div><div class="sprite"></div></div>
+     <div class="mono" style="font-size:11px;color:var(--p-muted)">循环 52→100 帧<br>首尾接缝差 0.8%<br>抠像边缘残色 无</div></div>`;
+  } else {
+    body=`<p class="hint">审核界面由新类型「漫画页」自带的预览决定。</p><div class="panels4"><div>1 发现</div><div>2 拔不动</div><div>3 一起拔</div><div>4 成功</div></div>`;
+  }
+  return `<div class="sec"><h5>${waiting?'<span class="bad">● 等待审核</span>':'审核界面'}</h5>${body}
+   <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="pbtn go" data-act="approve" ${waiting?'':'disabled'}>通过</button><button class="pbtn" data-act="redo">返工并记成经验</button></div></div>`;
+}
+function act(a,el){
+  if(a==='pick'){ const g=el.parentElement; g.querySelectorAll('.take').forEach(t=>t.classList.remove('on')); el.classList.add('on'); }
+  if(a==='del') removeNode(sel);
+  if(a==='rerun'){ markStale(sel); setState(sel,'stale','过期，待重跑'); toast(`已把「${C[nodes[sel].cid].n}」和 ${downstream(sel).size} 个下游节点标成过期，下次运行只重跑这些`); renderPanel(); }
+  if(a==='code') openCustom(2);
+  if(a==='saveTpl') toast('已另存为模板「'+FLOWS[flowKey].label+' v6」（原型）');
+  if(a==='approve') resume();
+  if(a==='redo') openRedo();
+}
+
+/* ---------- 运行 ---------- */
+document.getElementById('btnRun').onclick=()=>{ if(running) return; openQuote(); };
+function openQuote(){
+  const est=FLOWS[flowKey].est; const sum=est.reduce((s,r)=>s+(typeof r[2]==='number'?r[2]:0),0);
+  modal(`<h3>运行前报价</h3><p class="hint">以下步骤会花钱，批准后才开始。有费用的任务失败不自动重试。</p>
+   <table class="costtbl">${est.map(r=>`<tr><td>${r[0]}<br><span class="hint">${r[1]}</span></td><td>${typeof r[2]==='number'?'≈¥'+r[2].toFixed(2):r[2]}</td></tr>`).join('')}
+   <tr><td><b>合计（不含套餐内额度）</b></td><td><b>≈¥${sum.toFixed(2)}</b></td></tr></table>
+   <p class="hint">GPU 按优云智算 5090 ¥3.9/小时示例估算，开机时按实时价格记账。机器当前空闲，会先上锁再开机。</p>
+   <div class="act"><button class="pbtn" data-m="close">取消</button><button class="pbtn go" data-m="go">批准并运行</button></div>`,{go:()=>{closeModal(); startRun(sum)}});
+}
+let queue=[], quote=0;
+function order(){ // 拓扑排序
+  const ids=Object.keys(nodes), indeg={}; ids.forEach(i=>indeg[i]=0);
+  edges.forEach(e=>{ if(indeg[e.b]!==undefined) indeg[e.b]++ });
+  const q=ids.filter(i=>indeg[i]===0), out=[];
+  while(q.length){ const i=q.shift(); out.push(i); edges.filter(e=>e.a===i).forEach(e=>{ if(--indeg[e.b]===0) q.push(e.b) }) }
+  return out.concat(ids.filter(i=>!out.includes(i)));
+}
+function startRun(sum){
+  running=true; quote=sum; runCost=0; setLed();
+  const ord=order(); const anyStale=ord.some(i=>nodes[i].state==='stale');
+  queue=anyStale?ord.filter(i=>nodes[i].state!=='done'):ord;
+  queue.forEach(i=>setState(i,'queued','排队'));
+  ptab='flow'; renderPanel(); step();
+}
+function step(){
+  if(!queue.length){ running=false; month+=runCost; setLed(); toast('运行完成，本次实际花费 ¥'+runCost.toFixed(2)+'（示例），已记入账本'); renderPanel(); return; }
+  const id=queue[0], c=C[nodes[id].cid];
+  if(c.tier==='gate'){ setState(id,'wait','等待审核'); select(id); box.scrollTo({left:Math.max(0,nodes[id].el.offsetLeft-box.clientWidth/2+105),top:Math.max(0,nodes[id].el.offsetTop-80),behavior:'smooth'}); toast('流程停在审核节点，等你在右侧确认'); return; }
+  queue.shift();
+  if(c.tier==='gpu'){
+    setState(id,'running','上锁、开机中…');
+    setTimeout(()=>{ setState(id,'running','ComfyUI 就绪，生成中');
+      let k=0; const tot=flowKey==='ollie'?24:1;
+      const tick=()=>{ k=Math.min(tot,k+(tot>1?4:1)); setState(id,'running',`生成 ${k}/${tot}`); if(k<tot) setTimeout(tick,260); else { runCost+=(gpuEst()?parseFloat(gpuEst().slice(2)):0); setLed(); setState(id,'done','完成 · 已停机'); renderSide(); setTimeout(step,250) } };
+      setTimeout(tick,300); },700);
+    return;
+  }
+  setState(id,'running','运行中');
+  setTimeout(()=>{ if(c.cost) runCost+=c.cost; setLed(); setState(id,'done','完成'); renderSide(); step(); },420);
+}
+function renderSide(){ if(ptab==='flow') renderPanel() }
+function resume(){
+  const id=queue.shift(); setState(id,'done','已通过'); renderPanel(); toast('审核通过，继续运行'); setTimeout(step,300);
+}
+function setLed(){ document.getElementById('ledRun').textContent='¥'+runCost.toFixed(2); document.getElementById('ledMonth').textContent='¥'+month.toFixed(2) }
+function openRedo(){
+  const target=flowKey==='game'?'code.loop':(flowKey==='ollie'?'gpu.h3':'code.bubble');
+  modal(`<h3>返工并记成经验</h3><p class="hint">写下返工原因，存成一条规则，挂到相关组件上。下次运行时，提示词组件会自动带上它，代码组件可以读取它。</p>
+   <div class="field"><label for="rw">什么时候生效</label><input id="rw" value="${flowKey==='ollie'?'物体被拔出、举起的镜头':(flowKey==='game'?'待机类循环':'对白超过 12 个字的格子')}"></div>
+   <div class="field"><label for="rd">怎么做</label><input id="rd" value="${flowKey==='ollie'?'提示词写清落点：拔出后胡萝卜落在两人怀里，不要悬空':(flowKey==='game'?'循环区间至少包含一个完整的上下浮动周期':'对白拆成两个气泡')}"></div>
+   <div class="field"><label for="rs">挂到</label><select id="rs"><option value="${target}">${C[target].n}</option><option value="studio">整个工作室</option></select></div>
+   <div class="act"><button class="pbtn" data-m="close">取消</button><button class="pbtn go" data-m="go">存成经验并重跑</button></div>`,
+   {go:()=>{ RULES.unshift({s:document.getElementById('rs').value,w:document.getElementById('rw').value,d:document.getElementById('rd').value,src:'本次审核 · 刚刚'});
+     closeModal(); toast('已存成经验。原型里不实际重跑'); renderPanel(); }});
+}
+
+/* ---------- 自定义组件 ---------- */
+document.getElementById('btnCustom').onclick=()=>openCustom(0);
+const CODE_SAMPLE=`# manifest.yaml
+id: studio.pose_check
+title: 姿态检查
+runtime: code
+inputs:  { frames: frame_seq }
+outputs: { frames: frame_seq }
+cost: { estimate: 0 }
+
+# component.py
+def run(inputs, params, ctx):
+    seq = inputs["frames"]
+    bad = [i for i, f in enumerate(seq) if f.meta["bbox_h"] < 0.6 * seq.meta["ref_h"]]
+    ctx.log(f"可疑帧 {len(bad)} 张")
+    return {"frames": seq.with_meta(suspect=bad)}
+
+// ui.js —— 画板上的样子（沙箱里运行，拿不到密钥）
+export default function mount(el, api) {
+  const seq = api.input("frames");
+  el.innerHTML = \`<b>\${seq.meta.suspect.length}</b> 张可疑帧\`;
+  el.onclick = () => api.emit("open-review", { frames: seq.meta.suspect });
+}`;
+function openCustom(tab){
+  const tabs=['提示词组件','连接器组件','代码组件'];
+  const bodies=[
+   `<p class="hint">写一段说明，定好输入输出类型，就是一个由 LLM 执行的组件。平台会自动带上相关经验，并按输出类型校验结果。</p>
+    <div class="field"><label for="cn">名称</label><input id="cn" value="分镜节奏检查"></div>
+    <div class="field"><label for="ci">输入类型</label><select id="ci">${Object.keys(T).filter(k=>k!=='any').map(k=>`<option value="${k}" ${k==='timeline'?'selected':''}>${T[k].n}</option>`).join('')}</select></div>
+    <div class="field"><label for="co">输出类型</label><select id="co">${Object.keys(T).filter(k=>k!=='any').map(k=>`<option value="${k}" ${k==='timeline'?'selected':''}>${T[k].n}</option>`).join('')}</select></div>
+    <div class="field"><label for="cm">模型（工作室自己的连接）</label><select id="cm"><option>Claude（工作室 Key）</option><option>本地开源模型（5090）</option><option>其他 OpenAI 兼容接口</option></select></div>
+    <div class="field"><label for="cd">说明</label><textarea id="cd" rows="5">你是这个工作室的分镜节奏检查员。只做一件事：检查时间线里每个镜头的长度。少于 2 秒或多于 6 秒的镜头，在不改台词时间的前提下调整切点，输出修改后的时间线。</textarea></div>`,
+   `<p class="hint">选一个已有连接，平台列出它的全部工具。勾选后一键生成组件草稿，再补上参数和平台类型的对应关系。</p>
+    <div class="field"><label for="cc">连接</label><select id="cc"><option>小麦片场（MCP · 本机）</option><option>LibTV（MCP · 远程）</option><option>新增连接…</option></select></div>
+    ${[['seedance_submit','提交 Seedance 视频任务','text → video'],['seedream_submit','提交 Seedream 生图任务','text, image → image'],['el_tts','ElevenLabs 配音','text → audio'],['el_music','ElevenLabs 配乐','text → audio'],['el_sfx','ElevenLabs 音效','text → audio']].map(([t,d,m],k)=>`<label class="card" style="display:flex;gap:10px;align-items:center;cursor:pointer"><input type="checkbox" ${k<1?'checked':''}><span style="flex:1"><span class="mono">${t}</span><br><span class="sub">${d} · 建议类型 ${m}</span></span></label>`).join('')}`,
+   `<p class="hint">写清单、运行函数，还可以写一段界面代码，让组件在画板上显示成你想要的样子。现有脚本（edit.py、postprocess.py…）可以直接这样包装。</p>
+    <textarea id="ccode" rows="18">${esc(CODE_SAMPLE)}</textarea>`
+  ];
+  let cur=tab;
+  const render=()=>{ modal(`<h3>自定义组件</h3><div class="mtabs">${tabs.map((t,i)=>`<button data-tab="${i}" class="${i===cur?'on':''}">第 ${i+1} 档 · ${t}</button>`).join('')}</div>${bodies[cur]}
+    <div class="act"><button class="pbtn" data-m="close">取消</button><button class="pbtn go" data-m="go">${cur===1?'生成组件草稿':'注册到模块板'}</button></div>`,{go:()=>register(cur)});
+    document.querySelectorAll('.mtabs button').forEach(b=>b.onclick=()=>{cur=+b.dataset.tab; render()}); };
+  render();
+}
+function register(kind){
+  let id='custom.'+(++uid), def;
+  if(kind===0){ const ti=document.getElementById('ci').value, to=document.getElementById('co').value;
+    def={n:document.getElementById('cn').value||'自定义组件',tier:'custom',ins:[['输入',ti]],outs:[['输出',to]],d:'提示词组件（自定义）：'+document.getElementById('cd').value.slice(0,60)+'…',model:document.getElementById('cm').value}; }
+  else if(kind===1){ def={n:'Seedance 生视频',tier:'conn',ins:[['提示词','text'],['参考图','image']],outs:[['视频','video']],d:'连接器（由 MCP 导入向导生成）：小麦片场 seedance_submit / seedance_wait',cost:0,costNote:'按秒计费，运行前报价'}; }
+  else { def={n:'姿态检查',tier:'custom',ins:[['帧序列','frame_seq']],outs:[['帧序列','frame_seq']],d:'代码组件（自定义）：找出身体高度异常的可疑帧，画板上显示可疑帧数量'}; }
+  C[id]=def; customLib.push(id); closeModal(); ptab='lib'; renderPanel();
+  toast(`「${def.n}」已加入模块板的「自定义」分组，可以拖到画板上`);
+}
+
+/* ---------- 抽屉 ---------- */
+const drawer=document.getElementById('drawer');
+document.querySelectorAll('.rail button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('.rail button').forEach(x=>x.classList.toggle('on',x===b));
+  const k=b.dataset.drawer; if(!k){drawer.hidden=true;return}
+  drawer.innerHTML=DRAWERS[k](); drawer.hidden=false;
+  drawer.querySelectorAll('[data-close]').forEach(x=>x.onclick=()=>{drawer.hidden=true; document.querySelector('.rail button').classList.add('on'); b.classList.remove('on')});
+});
+const closeBtn='<button class="pbtn ghost" data-close style="float:right">关闭</button>';
+const DRAWERS={
+  conn:()=>`${closeBtn}<h3>连接</h3><p class="hint">工作室自己的 Key、授权和机器。组件只按名字引用，拿不到密钥本身。</p>
+   ${[['Claude','api_key','LLM 组件默认模型','sk-…••••'],['Seedream / Seedance','api_key','生图、生视频','••••3f2a'],['ElevenLabs','api_key','配音、配乐、音效','••••91c0'],['小麦片场','mcp','本机 MCP · 11 个工具','—'],['LibTV','mcp','远程 MCP · 授权有效','—'],['Google Drive','oauth2','交付包同步 · hipp 授权','令牌由平台保管']].map(([n,k,d,s])=>`<div class="card"><div class="row"><b>${n}</b><span class="chip" style="--c:#9a9c92"><i></i>${k}</span></div><div class="sub">${d}</div><div class="secret">${s}</div></div>`).join('')}
+   <div class="card" style="border-color:#4d6420"><div class="row"><b>优云智算 RTX 5090</b><span class="chip" style="--c:#cfb0ff"><i></i>compute</span></div>
+   <div class="sub">uhost-…9w · 已停机 · <span class="ok">锁：空闲</span></div>
+   <dl class="kv"><dt>开机</dt><dd>等待就绪，抢不到时最多重试 3 次</dd><dt>就绪检查</dt><dd>ComfyUI /system_stats</dd><dt>自动停机</dt><dd>空闲 5 分钟</dd><dt>止损</dt><dd>单次 15 分钟</dd><dt>价格</dt><dd>开机时实时查询</dd><dt>备用</dt><dd>4090 实例（未配置）</dd></dl></div>`,
+  asset:()=>`${closeBtn}<h3>资产</h3><p class="hint">跨项目、跨业务复用的东西。</p>
+   ${[['Ollie','角色','设定图 V4 · 特征：绿色领巾、右耳折 · 音色已绑定'],['Toby','角色','设定图 V4 · 音色已绑定'],['青衣剑修','角色','Q 版水墨母图 1254×1254 · 无音色'],['Ollie 字幕 v5','样式','英文圆体 112 号加粗描边，中文在下'],['Ollie 封面模板','模板','标题排字、提亮参数'],['花园轻音乐','音乐','配乐素材']].map(([n,k,d])=>`<div class="card"><div class="row"><b>${n}</b><span class="sub">${k}</span></div><div class="sub">${d}</div></div>`).join('')}`,
+  rule:()=>`${closeBtn}<h3>经验库</h3><p class="hint">共 ${RULES.length} 条。挂在组件、资产或整个工作室上，运行时自动生效。</p>
+   ${RULES.map(r=>`<div class="rule">${esc(r.d)}<small>${esc(r.w)} · 挂在：${r.s==='studio'?'整个工作室':esc(C[r.s]?C[r.s].n:r.s)} · 出处：${esc(r.src)}</small></div>`).join('')}`,
+  ledger:()=>`${closeBtn}<h3>账本</h3><p class="hint">示例数据。按项目、组件、成员统计实际花费和等机时间。</p>
+   <table class="costtbl"><tr><td>Ollie 第04集<br><span class="hint">H3 4 轮，36 + 12 条</span></td><td>¥9.80</td></tr><tr><td>青衣剑修 御剑待机<br><span class="hint">H3 1 条</span></td><td>¥0.52</td></tr><tr><td>雷电 VFX 试做<br><span class="hint">未跑成，开机等待</span></td><td>¥0.30</td></tr><tr><td>Seedream 故事板与封面</td><td>¥6.90</td></tr><tr><td>其他</td><td>¥20.88</td></tr><tr><td><b>本月合计</b></td><td><b>¥${month.toFixed(2)}</b></td></tr></table>
+   <div class="card"><div class="row"><b>抢机等待</b><span>本月 3 小时 12 分</span></div><div class="sub">5090 无资源时累计等待，单独记账，方便判断要不要加备用机</div></div>`
+};
+
+/* ---------- 弹窗、提示 ---------- */
+const modalEl=document.getElementById('modal'), mbox=document.getElementById('mbox');
+function modal(html,handlers){ mbox.innerHTML=html; modalEl.hidden=false;
+  mbox.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{ const k=b.dataset.m; if(k==='close') closeModal(); else handlers[k]&&handlers[k]() }); }
+function closeModal(){ modalEl.hidden=true }
+modalEl.addEventListener('click',e=>{ if(e.target===modalEl) closeModal() });
+let tt; function toast(t){ const el=document.getElementById('toast'); el.textContent=t; el.hidden=false; clearTimeout(tt); tt=setTimeout(()=>el.hidden=true,2600) }
+
+document.getElementById('flowSel').onchange=e=>{ if(running){ toast('运行中，等这次跑完再切换'); e.target.value=flowKey; return } loadFlow(e.target.value) };
+window.addEventListener('resize',drawEdges);
+
+loadFlow('ollie'); route();
+})();
+</script>
+
+</body>
+</html>
