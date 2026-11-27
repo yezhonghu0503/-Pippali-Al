@@ -18,6 +18,7 @@ export default function AssetsPage() {
   const [assetProjects, setAssetProjects] = useState<ProjectOption[]>([]); const [joinProject, setJoinProject] = useState("");
   const [selected, setSelected] = useState<Asset | null>(null); const [usage, setUsage] = useState<AssetUsage[]>([]);
   const [voiceUsage, setVoiceUsage] = useState<VoiceAssetUsage[]>([]);
+  const [canvases,setCanvases]=useState<{id:string;title:string}[]>([]);
   const [imports,setImports]=useState<{id:string;script_id:string|null;version_id:string|null;source_note:string;name:string;created_at:number}[]>([]);
   const [shotUsage,setShotUsage]=useState<ShotAssetUsage[]>([]);
   const [editCategory, setEditCategory] = useState(""); const [editTags, setEditTags] = useState("");
@@ -47,11 +48,11 @@ export default function AssetsPage() {
   }, [listUrl, reload]);
   const selectedId = selected?.id;
   useEffect(() => {
-    setConfirmDelete(false); setUsage([]); setVoiceUsage([]); setShotUsage([]); setImports([]); setAssetProjects([]); setDetailError("");
+    setConfirmDelete(false); setUsage([]); setVoiceUsage([]); setShotUsage([]); setImports([]); setCanvases([]); setAssetProjects([]); setDetailError("");
     if (!selectedId) return;
     const controller = new AbortController(); setDetailLoading(true);
-    api<{ asset: Asset; usage: AssetUsage[]; voice_usage: VoiceAssetUsage[]; shot_usage:ShotAssetUsage[]; imports:typeof imports; projects: ProjectOption[] }>("/api/assets/" + selectedId, { signal: controller.signal }).then((value) => {
-      if (!controller.signal.aborted) { setSelected(value.asset); setUsage(value.usage); setVoiceUsage(value.voice_usage || []); setShotUsage(value.shot_usage||[]); setImports(value.imports||[]); setAssetProjects(value.projects); setEditCategory(value.asset.category); setEditTags(value.asset.tags.join(", ")); }
+    api<{ asset: Asset; usage: AssetUsage[]; voice_usage: VoiceAssetUsage[]; shot_usage:ShotAssetUsage[]; imports:typeof imports;canvases:typeof canvases; projects: ProjectOption[] }>("/api/assets/" + selectedId, { signal: controller.signal }).then((value) => {
+      if (!controller.signal.aborted) { setSelected(value.asset); setUsage(value.usage); setVoiceUsage(value.voice_usage || []); setShotUsage(value.shot_usage||[]); setImports(value.imports||[]);setCanvases(value.canvases||[]); setAssetProjects(value.projects); setEditCategory(value.asset.category); setEditTags(value.asset.tags.join(", ")); }
     }).catch((err: Error) => { if (!controller.signal.aborted) setDetailError(err.message); })
       .finally(() => { if (!controller.signal.aborted) setDetailLoading(false); });
     return () => controller.abort();
@@ -156,8 +157,8 @@ export default function AssetsPage() {
               <div className="asset-projects"><h3>所属项目</h3><div className="asset-version-links">{assetProjects.map((project) => <a key={project.id} href={"/projects/" + project.id}>{project.name}</a>)}</div>
                 {!selected.deleted_at && <><ProjectSelector label="加入制作项目" value={joinProject} onChange={setJoinProject} disabled={busy} /><button type="button" className="text-button" disabled={busy || !joinProject} onClick={addToProject}>将素材加入项目</button></>}
               </div>
-              <div className="asset-usage"><h3>使用记录</h3>{imports.map(item=><article key={item.id}><p>{item.source_note||"外部导入"} · {item.name}</p>{item.script_id&&<a href={"/scripts?script="+item.script_id+"&version="+item.version_id}>编辑导入剧本 / 拆分镜</a>}</article>)}
-                {!usage.length && !voiceUsage.length && !shotUsage.length && !imports.length && <p className="hint">暂无任务引用。</p>}
+              <div className="asset-usage"><h3>使用记录</h3>{canvases.map(item=><article key={item.id}><a href={"/canvas?board="+item.id}>画板 · {item.title}</a></article>)}{imports.map(item=><article key={item.id}><p>{item.source_note||"外部导入"} · {item.name}</p>{item.script_id&&<a href={"/scripts?script="+item.script_id+"&version="+item.version_id}>编辑导入剧本 / 拆分镜</a>}</article>)}
+                {!usage.length && !voiceUsage.length && !shotUsage.length && !imports.length && !canvases.length && <p className="hint">暂无任务引用。</p>}
                 {shotUsage.map(item=><article key={item.shot_job_id}><a href={"/shots?shot="+item.shot_job_id}>镜头 {item.shot_number} · AI 视频镜头</a><p className="hint">已关联保存的分镜版本</p><a href={"/storyboards?board="+item.source_board_id+"&version="+item.source_version_id}>查看来源分镜</a></article>)}
                 {voiceUsage.map((item) => <article key={item.voice_job_id}><a href={"/voices?voice=" + item.voice_job_id}>镜头 {item.shot_number} · {item.role === "narration" ? "旁白" : "对白"} · AI 配音</a><p className="hint">已关联保存的分镜版本</p><a href={"/storyboards?board=" + item.source_board_id + "&version=" + item.source_version_id}>查看来源分镜</a></article>)}
                 {usage.map((item) => <article key={item.run_id}><a href={(item.workflow_kind === "video" ? "/video" : "/") + "?run=" + item.run_id}>{item.source_name}</a>
@@ -165,7 +166,7 @@ export default function AssetsPage() {
                   <div className="asset-version-links">{item.versions.map((version) => <a key={version.revision} href={(item.workflow_kind === "video" ? "/video" : "/") + "?run=" + item.run_id + "&version=" + version.revision}>{new Date(version.created_at).toLocaleString("zh-CN")}{version.approved_at ? " · 已交付" : " · 待审核"}</a>)}</div>
                 </article>)}
               </div>
-              {selected.deleted_at ? <button className="primary" disabled={busy} onClick={() => change("restore")}>恢复素材</button> : usage.length || voiceUsage.length || shotUsage.length || assetProjects.length || imports.some(item=>item.script_id) ? <p className="hint">该素材已被任务或项目引用，为保留来源，暂不能删除。</p> : confirmDelete ? <div className="asset-delete-confirm"><p>将此素材移入回收站？之后可恢复。</p><button type="button" className="text-button" disabled={busy} onClick={() => change("delete")}>确认移入回收站</button><button type="button" className="text-button" onClick={() => setConfirmDelete(false)}>取消</button></div> : <button type="button" className="text-button asset-delete" disabled={busy} onClick={() => setConfirmDelete(true)}>删除素材</button>}
+              {selected.deleted_at ? <button className="primary" disabled={busy} onClick={() => change("restore")}>恢复素材</button> : usage.length || voiceUsage.length || shotUsage.length || assetProjects.length || imports.some(item=>item.script_id) || canvases.length ? <p className="hint">该素材已被任务或项目引用，为保留来源，暂不能删除。</p> : confirmDelete ? <div className="asset-delete-confirm"><p>将此素材移入回收站？之后可恢复。</p><button type="button" className="text-button" disabled={busy} onClick={() => change("delete")}>确认移入回收站</button><button type="button" className="text-button" onClick={() => setConfirmDelete(false)}>取消</button></div> : <button type="button" className="text-button asset-delete" disabled={busy} onClick={() => setConfirmDelete(true)}>删除素材</button>}
             </>}
             {detailError && <p className="error" role="alert">{detailError}</p>}
           </div> : <p className="empty-tasks">选择素材，预览文件并查看使用记录。</p>}

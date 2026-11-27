@@ -116,6 +116,7 @@ export function assetUsage(id: string): AssetUsage[] {
     ON v.run_id = a.run_id AND v.revision = a.revision WHERE a.asset_id = ? AND a.run_id = ?
     ORDER BY v.created_at DESC, v.revision DESC`).all(id, task.run_id) })) as AssetUsage[];
 }
+export function canvasAssetUsage(id:string){return db().prepare("SELECT DISTINCT c.id,c.title FROM canvas_references r JOIN canvases c ON c.id=r.canvas_id WHERE r.kind='asset' AND r.resource_id=? ORDER BY c.updated_at DESC LIMIT 30").all(id);}
 export function voiceAssetUsage(id: string) {
   return db().prepare(`SELECT v.voice_job_id,v.project_id,v.source_board_id,v.source_version_id,v.shot_number,v.role,j.title
     FROM voice_asset_links v JOIN script_jobs j ON j.id=v.voice_job_id WHERE v.asset_id=? ORDER BY v.created_at DESC`).all(id);

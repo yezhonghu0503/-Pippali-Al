@@ -12,9 +12,11 @@
     "test:shots": "node --test tests/shots.test.cjs",
     "test:shot-batches": "node --test tests/shot-batches.test.cjs",
     "test:assemblies": "node --test tests/assemblies.test.cjs",
-    "test:assembly-batches": "node --test tests/assembly-batches.test.cjs"
+    "test:assembly-batches": "node --test tests/assembly-batches.test.cjs",
+    "test:canvases": "node --test tests/canvases.test.cjs"
   },
   "dependencies": {
+    "@xyflow/react": "^13.0.3",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "lucide-react": "^1.73.0",

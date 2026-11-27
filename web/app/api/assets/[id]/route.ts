@@ -1,4 +1,4 @@
-import { assetUsage, voiceAssetUsage, shotAssetUsage, findAsset, metadata, publicAsset } from "../../../../lib/assets";
+import { assetUsage, voiceAssetUsage, shotAssetUsage, findAsset, metadata, publicAsset,canvasAssetUsage } from "../../../../lib/assets";
 import { checkOrigin, db, handle, RequestError } from "../../../../lib/runs";
 import { assetProjects } from "../../../../lib/projects";
 import {assetImports} from "../../../../lib/external-imports";
@@ -7,7 +7,7 @@ export function GET(_request: Request, context: Context) {
   return handle(async () => {
     const asset = findAsset((await context.params).id, true);
     if (!asset) throw new RequestError("找不到这个素材", 404);
-    return Response.json({ imports:assetImports(asset.id), asset: publicAsset(asset), usage: assetUsage(asset.id), voice_usage: voiceAssetUsage(asset.id), shot_usage: shotAssetUsage(asset.id), projects: assetProjects(asset.id) }, { headers: { "Cache-Control": "no-store" } });
+    return Response.json({ canvases:canvasAssetUsage(asset.id), imports:assetImports(asset.id), asset: publicAsset(asset), usage: assetUsage(asset.id), voice_usage: voiceAssetUsage(asset.id), shot_usage: shotAssetUsage(asset.id), projects: assetProjects(asset.id) }, { headers: { "Cache-Control": "no-store" } });
   });
 }
 export function PATCH(request: Request, context: Context) {
@@ -34,7 +34,7 @@ export function DELETE(request: Request, context: Context) {
     try {
       const usage = assetUsage(asset.id);
       const projects = assetProjects(asset.id);
-      if (usage.length || voiceAssetUsage(asset.id).length || shotAssetUsage(asset.id).length || projects.length || assetImports(asset.id).some(item=>item.script_id)) {
+      if (usage.length || voiceAssetUsage(asset.id).length || shotAssetUsage(asset.id).length || projects.length || assetImports(asset.id).some(item=>item.script_id) || canvasAssetUsage(asset.id).length) {
         connection.exec("COMMIT");
         return Response.json({ error: "该素材已被任务或项目引用，请查看使用记录；为保留来源，暂不能删除。", usage, projects }, { status: 409 });
       }

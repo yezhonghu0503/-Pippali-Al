@@ -207,6 +207,21 @@ export function db() {
         source_note TEXT NOT NULL,name TEXT NOT NULL,created_at INTEGER NOT NULL
       );
       CREATE INDEX IF NOT EXISTS external_imports_asset ON external_imports(asset_id);
+      CREATE TABLE IF NOT EXISTS canvases (
+        id TEXT PRIMARY KEY,project_id TEXT NOT NULL,title TEXT NOT NULL,current_version_id TEXT,
+        created_at INTEGER NOT NULL,updated_at INTEGER NOT NULL,request_key TEXT NOT NULL UNIQUE,request_hash TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS canvases_project ON canvases(project_id,updated_at);
+      CREATE TABLE IF NOT EXISTS canvas_versions (
+        id TEXT PRIMARY KEY,canvas_id TEXT NOT NULL,number INTEGER NOT NULL,title TEXT NOT NULL,graph TEXT NOT NULL,
+        created_at INTEGER NOT NULL,request_key TEXT NOT NULL,request_hash TEXT NOT NULL,parent_version_id TEXT,
+        UNIQUE(canvas_id,request_key),UNIQUE(canvas_id,number)
+      );
+      CREATE TABLE IF NOT EXISTS canvas_references (
+        canvas_id TEXT NOT NULL,version_id TEXT NOT NULL,node_id TEXT NOT NULL,kind TEXT NOT NULL,
+        resource_id TEXT NOT NULL,resource_version_id TEXT,PRIMARY KEY(version_id,node_id)
+      );
+      CREATE INDEX IF NOT EXISTS canvas_references_resource ON canvas_references(kind,resource_id);
       CREATE TABLE IF NOT EXISTS voice_batches (
         id TEXT PRIMARY KEY,project_id TEXT NOT NULL,source_board_id TEXT NOT NULL,source_version_id TEXT NOT NULL,
         job_ids TEXT NOT NULL,request_key TEXT NOT NULL UNIQUE,request_hash TEXT NOT NULL,created_at INTEGER NOT NULL
