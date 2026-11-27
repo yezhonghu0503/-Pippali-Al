@@ -1,3 +1,4 @@
+import {linkCanvasProduction,productionHashPart} from "./canvas-production-links";
 import { createHash, randomUUID } from "node:crypto";
 import { connectionToken, getConnection } from "./connections";
 import { requireProject } from "./projects";
@@ -139,7 +140,8 @@ function createCreativeQuote(body: Record<string, unknown>, kind: CreativeKind) 
     settings = { ...settingsFrom({ ...body, topic: source.title, audience: "", duration_seconds: JSON.parse(parent.settings).duration_seconds }, kind),
       source_script_id: source.script_id, source_version_id: source.version_id, shot_count: Number(body.shot_count) };
   } else settings = settingsFrom(body);
-  const hash = source ? digest({ kind, settings, source: source.sha256 }) : digest(settings);
+  const baseHash = source ? digest({ kind, settings, source: source.sha256 }) : digest(settings);
+  const hash = body.canvas_production_id==null?baseHash:digest({baseHash,...productionHashPart(body.canvas_production_id)});
   const connection = db(); connection.exec("BEGIN IMMEDIATE");
   try {
     const previous = connection.prepare("SELECT * FROM script_jobs WHERE request_key=?").get(key) as StoredJob | undefined;
@@ -155,6 +157,7 @@ function createCreativeQuote(body: Record<string, unknown>, kind: CreativeKind) 
     connection.prepare(`INSERT INTO script_jobs (id,project_id,connection_id,connection_version,service_name,model,settings,request_json,request_key,request_hash,input_budget,estimated_cents,created_at,kind,source_snapshot)
       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(id, settings.project_id, service.id, service.updated_at, service.name, service.model, JSON.stringify(settings),
         JSON.stringify({ model: service.model, messages: prompt, max_tokens: settings.max_tokens, stream: false }), key, hash, inputBudget, estimate, Date.now(), kind, source ? JSON.stringify(source) : null);
+    linkCanvasProduction(body.canvas_production_id,settings.project_id,kind,source?{kind:"script",id:source.script_id,version_id:source.version_id}:null,id);
     connection.exec("COMMIT"); return publicJob(storedJob(id), true);
   } catch (error) { if (connection.isTransaction) connection.exec("ROLLBACK"); throw error; }
 }

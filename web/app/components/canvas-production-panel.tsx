@@ -1,0 +1,39 @@
+"use client";
+import {useEffect,useState} from 'react';
+import {ArrowUpRight,Clapperboard,Mic,Film,RefreshCw,Link2} from 'lucide-react';
+import type {canvasProductionDetail,listCanvasProductions} from '../../lib/canvas-productions';
+import type {CanvasProductionAction} from '../../lib/canvas-production-links';
+import type {CanvasNode,CanvasGraph} from '../../lib/canvas-graph';
+import {scriptApi} from './script-workbench';
+import {Button} from './ui/button';
+import {Badge} from './ui/badge';
+import {Choice} from './shot-workbench';
+type Production=ReturnType<typeof canvasProductionDetail>;
+export type CanvasProductionSummary=ReturnType<typeof listCanvasProductions>[number];
+export function canvasNodeProductionLabel(rows:CanvasProductionSummary[],nodeId:string){const related=rows.filter(row=>row.node_id===nodeId);return [...new Set(related.map(row=>row.action))].map(action=>{const records=related.filter(row=>row.action===action),chosen=records.find(row=>row.state==='active')||records.find(row=>row.state==='awaiting_bind')||records.find(row=>row.state==='awaiting_approval')||records[0];return chosen.label+'：'+chosen.status_label+(records.length>1?'（'+records.length+' 次入口）':'');}).join(' · ');}
+export function useCanvasProductions(canvasId?:string,versionId?:string|null){
+ const [rows,setRows]=useState<CanvasProductionSummary[]>([]),[reload,setReload]=useState(0),[error,setError]=useState('');
+ useEffect(()=>{setRows([]);setError('');if(!canvasId)return;const controller=new AbortController();let pending=false;const load=async()=>{if(pending||document.visibilityState==='hidden')return;pending=true;try{const value=await scriptApi<{productions:CanvasProductionSummary[]}>('/api/canvases/'+canvasId+'/productions',{signal:controller.signal});if(!controller.signal.aborted){setRows(value.productions);setError('');}}catch(failure){if(!controller.signal.aborted)setError((failure as Error).message);}finally{pending=false;}};void load();const timer=setInterval(()=>void load(),4000);window.addEventListener('focus',load);return()=>{controller.abort();clearInterval(timer);window.removeEventListener('focus',load);};},[canvasId,versionId,reload]);
+ return {rows,error,refresh:()=>setReload(value=>value+1)};
+}
+export function CanvasProductionPanel({node,graph,rows,returnId,dirty,disabled,onBegin,onBind,onOpenApplied}:{node:CanvasNode|null;graph:CanvasGraph;rows:CanvasProductionSummary[];returnId:string|null;dirty:boolean;disabled:boolean;onBegin:(action:CanvasProductionAction,node:CanvasNode)=>Promise<void>;onBind:(productionId:string,candidateKey:string,targetId:string|null)=>Promise<void>;onOpenApplied:(versionId:string,nodeId:string)=>void}){
+ const list=rows.filter(row=>row.node_id===node?.id),[chosen,setChosen]=useState(''),[production,setProduction]=useState<Production|null>(null),[reload,setReload]=useState(0),[error,setError]=useState(''),[target,setTarget]=useState('new'),[loading,setLoading]=useState(false);
+ useEffect(()=>{setChosen(returnId||'');setTarget('new');},[node?.id,returnId]);
+ const id=chosen||list[0]?.id||null;
+ useEffect(()=>{setProduction(null);setError('');if(!id)return;const controller=new AbortController();let pending=false;const load=async()=>{if(pending||document.visibilityState==='hidden')return;pending=true;setLoading(true);try{const value=await scriptApi<{production:Production}>('/api/canvas-productions/'+encodeURIComponent(id),{signal:controller.signal});if(!controller.signal.aborted){setProduction(value.production);setError('');}}catch(failure){if(!controller.signal.aborted)setError((failure as Error).message);}finally{pending=false;if(!controller.signal.aborted)setLoading(false);}};void load();const timer=setInterval(()=>void load(),4000);window.addEventListener('focus',load);return()=>{controller.abort();clearInterval(timer);window.removeEventListener('focus',load);};},[id,reload]);
+ const canScript=node?.kind==='script'&&node.data.reference?.kind==='script',canBoard=node?.kind==='storyboard'&&node.data.reference?.kind==='storyboard';
+ if(!canScript&&!canBoard&&!production&&!returnId)return null;
+ const actions=canScript?[{action:'storyboard' as const,label:'拆成分镜',icon:Clapperboard}]:canBoard?[{action:'voice' as const,label:'制作配音',icon:Mic},{action:'shot' as const,label:'制作视频镜头',icon:Film}]:[];
+ const targets=production?graph.nodes.filter(item=>item.kind===production.target_kind&&!item.data.reference&&item.id!==production.node_id):[];
+ return <section className="canvas-production-panel" aria-label="画板制作与产物"><h3>从这一步继续制作</h3>{actions.length>0&&<div className="canvas-production-actions">{actions.map(item=><Button variant="outline" key={item.action} disabled={disabled} onClick={()=>void onBegin(item.action,node!)}><item.icon data-icon="inline-start"/>{dirty?'保存并'+item.label:item.label}<ArrowUpRight data-icon="inline-end"/></Button>)}</div>}<p className="hint">进入工作台会带上明确的来源版本。获取报价、确认费用后才会运行。</p>
+ {list.length>0&&<Choice id="canvas-production-choice" label="查看制作入口" value={id||''} options={list.map(item=>({value:item.id,label:item.label+' · '+new Date(item.created_at).toLocaleString('zh-CN')+' · '+item.status_label}))} disabled={disabled} onChange={setChosen}/>}
+ {loading&&!production&&<p role="status" className="hint">正在读取制作状态…</p>}{error&&<p role="alert" className="error">{error}</p>}
+ {production&&<div className="canvas-production-results"><div className="canvas-production-status"><Badge variant={production.state==='needs_attention'||production.state==='source_changed'?'destructive':'secondary'}>{production.status_label}</Badge><Button variant="ghost" size="icon" aria-label="刷新制作产物" disabled={disabled||loading} onClick={()=>setReload(value=>value+1)}><RefreshCw/></Button></div><p className="hint">来源：{production.source.title} · {production.job_count} 条制作记录{production.failed_count?' · '+production.failed_count+' 条需核对':''}</p>
+ {!production.source_current&&<p className="error">画板来源已更换或被删除，原产物保留。请恢复原来源节点，或从新节点重新进入制作。</p>}
+ <Button asChild variant="outline"><a href={production.href}>继续{production.action==='storyboard'?'拆分镜':production.action==='voice'?'制作配音':'制作镜头'}<ArrowUpRight data-icon="inline-end"/></a></Button>
+ {production.jobs.length>0&&<details className="canvas-production-jobs"><summary>查看真实制作记录</summary>{production.jobs.map(job=><a key={job.id} href={job.href}><strong>{job.title}</strong><small>{job.label} · {new Date(job.created_at).toLocaleString('zh-CN')}</small></a>)}</details>}
+ {production.candidates.length>0&&<><Choice id="canvas-production-target" label="把产物放到哪里" value={target} options={[{value:'new',label:'新建下游节点并连线'},...targets.map(item=>({value:item.id,label:'关联空节点 · '+item.data.label}))]} disabled={disabled} onChange={setTarget}/><div className="canvas-production-candidates">{production.candidates.map(candidate=><article key={candidate.key}><strong>{candidate.resource.title}</strong><p>{candidate.resource.summary}</p>{candidate.resource.media_kind==='audio'&&<audio controls preload="none" src={candidate.resource.preview_url}/ >}{candidate.resource.media_kind==='video'&&<video controls preload="none" src={candidate.resource.preview_url}/ >}<a href={candidate.resource.href} target="_blank" rel="noreferrer">查看这份产物</a>{candidate.binding?<Button variant="ghost" disabled={disabled} onClick={()=>onOpenApplied(candidate.binding!.version_id,candidate.binding!.node_id)}>查看已关联的画板版本</Button>:<Button variant="outline" disabled={disabled||!production.source_current||target!=='new'&&!targets.some(item=>item.id===target)} onClick={()=>void onBind(production.id,candidate.key,target==='new'?null:target)}><Link2 data-icon="inline-start"/>{dirty?'保存并关联此版':'关联此版到画板'}</Button>}</article>)}</div></>}
+ {!production.candidates.length&&<p className="hint">{production.jobs.length?'分镜需要保存版本，配音和视频需要先收录到素材库，之后才可关联。':'这个入口还没有创建制作记录；在工作台获取报价后，这里会显示真实状态。'}</p>}
+ </div>}
+ </section>;
+}

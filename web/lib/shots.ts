@@ -1,3 +1,4 @@
+import {linkCanvasProduction,productionHashPart} from "./canvas-production-links";
 import {createHash,randomUUID} from "node:crypto";
 import {readFile} from "node:fs/promises";
 import {join} from "node:path";
@@ -51,13 +52,14 @@ export function createShot(body:Record<string,unknown>){
   const settings:ShotSettings={project_id:project.id,connection_id:service.id,topic:"镜头 "+shot.number+" · "+shot.scene,prompt:text(body.prompt,"生成提示词",4000),negative_prompt:text(body.negative_prompt??"","避开内容",1000,true),duration_seconds:Number(body.duration_seconds),ratio:body.ratio as ShotSettings["ratio"],resolution:body.resolution as ShotSettings["resolution"],estimated_tokens:Number(body.estimated_tokens),price_cents_per_million_tokens:Number(body.price_cents_per_million_tokens),parent_shot_id:parent?.id||null};
   const snapshot:ShotSource={board_id:source.board.id as string,version_id:source.version.id as string,title:source.version.title as string,created_at:Number(source.version.created_at),sha256:source.sha256,shot};
   const request={model:service.model,content:[{type:"text",text:settings.prompt+(settings.negative_prompt?"\n避免出现："+settings.negative_prompt:"")}],duration:settings.duration_seconds,ratio:settings.ratio,resolution:settings.resolution};
-  const requestKey=identifier(body.request_key),digest=hash(JSON.stringify({settings,snapshot}));
+  const requestKey=identifier(body.request_key),digest=hash(JSON.stringify({settings,snapshot,...productionHashPart(body.canvas_production_id)}));
   const connection=db(),ownsTransaction=!connection.isTransaction;if(ownsTransaction)connection.exec("BEGIN IMMEDIATE");
   try{
     const previous=connection.prepare("SELECT * FROM script_jobs WHERE request_key=?").get(requestKey);
     if(previous){if(previous.kind!=="shot"||previous.request_hash!==digest)throw new RequestError("镜头参数已变化，请重新获取报价",409);if(ownsTransaction)connection.exec("COMMIT");return shotDetail(previous.id as string);}
     const id=uuid();connection.prepare(`INSERT INTO script_jobs (id,project_id,connection_id,connection_version,service_name,model,settings,request_json,request_key,request_hash,state,input_budget,estimated_cents,created_at,kind,source_snapshot,title)
       VALUES (?,?,?,?,?,?,?,?,?,?,'quoted',?,?,?,'shot',?,?)`).run(id,project.id,service.id,service.updated_at,service.name,service.model,JSON.stringify(settings),JSON.stringify(request),requestKey,digest,settings.estimated_tokens,Math.ceil(settings.estimated_tokens*settings.price_cents_per_million_tokens/1000000),Date.now(),JSON.stringify(snapshot),settings.topic);
+    linkCanvasProduction(body.canvas_production_id,project.id,"shot",{kind:"storyboard",id:body.source_board_id as string,version_id:body.source_version_id as string},id);
     if(ownsTransaction)connection.exec("COMMIT");return shotDetail(id);
   }catch(error){if(ownsTransaction&&connection.isTransaction)connection.exec("ROLLBACK");throw error;}
 }

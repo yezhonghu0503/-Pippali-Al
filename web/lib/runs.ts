@@ -222,6 +222,20 @@ export function db() {
         resource_id TEXT NOT NULL,resource_version_id TEXT,PRIMARY KEY(version_id,node_id)
       );
       CREATE INDEX IF NOT EXISTS canvas_references_resource ON canvas_references(kind,resource_id);
+      CREATE TABLE IF NOT EXISTS canvas_productions (
+        id TEXT PRIMARY KEY,canvas_id TEXT NOT NULL,node_id TEXT NOT NULL,project_id TEXT NOT NULL,
+        action TEXT NOT NULL,source_snapshot TEXT NOT NULL,created_at INTEGER NOT NULL,
+        request_key TEXT NOT NULL UNIQUE,request_hash TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS canvas_productions_canvas ON canvas_productions(canvas_id,created_at);
+      CREATE TABLE IF NOT EXISTS canvas_production_jobs (
+        production_id TEXT NOT NULL,job_id TEXT NOT NULL UNIQUE,PRIMARY KEY(production_id,job_id)
+      );
+      CREATE TABLE IF NOT EXISTS canvas_production_bindings (
+        production_id TEXT NOT NULL,resource_key TEXT NOT NULL,node_id TEXT NOT NULL,version_id TEXT NOT NULL,
+        request_key TEXT NOT NULL UNIQUE,request_hash TEXT NOT NULL,created_at INTEGER NOT NULL,
+        PRIMARY KEY(production_id,resource_key)
+      );
       CREATE TABLE IF NOT EXISTS voice_batches (
         id TEXT PRIMARY KEY,project_id TEXT NOT NULL,source_board_id TEXT NOT NULL,source_version_id TEXT NOT NULL,
         job_ids TEXT NOT NULL,request_key TEXT NOT NULL UNIQUE,request_hash TEXT NOT NULL,created_at INTEGER NOT NULL

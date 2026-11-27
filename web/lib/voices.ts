@@ -1,3 +1,4 @@
+import {linkCanvasProduction,productionHashPart} from "./canvas-production-links";
 import { createHash, randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -83,7 +84,7 @@ export function createVoiceBatch(body: Record<string, unknown>) {
       shot_number: shot.number, role: item.role, original_text: shot[item.role], shot_duration: shot.duration_seconds };
     return { settings, snapshot };
   });
-  const requestKey = identifier(body.request_key); const digest = hash(JSON.stringify({ project: project.id, service: service.id, source: source.digest, records }));
+  const requestKey = identifier(body.request_key); const digest = hash(JSON.stringify({ project: project.id, service: service.id, source: source.digest, records, ...productionHashPart(body.canvas_production_id) }));
   const connection = db(); connection.exec("BEGIN IMMEDIATE");
   try {
     const previous = connection.prepare("SELECT * FROM voice_batches WHERE request_key=?").get(requestKey);
@@ -95,6 +96,7 @@ export function createVoiceBatch(body: Record<string, unknown>) {
         VALUES (?,?,?,?,?,?,?,?,?,?,'quoted',?,?,?,'voice',?,?)`).run(id, project.id, service.id, service.updated_at, service.name, service.model, JSON.stringify(settings),
         JSON.stringify({ model: service.model, input: settings.text, voice: settings.voice, speed: settings.speed, response_format: "wav" }), hash(batchId + ":" + index).slice(0, 32), hash(JSON.stringify(record)),
         settings.characters, Math.ceil(settings.characters * settings.price_cents_per_million_characters / 1000000), now + index, JSON.stringify(record.snapshot), settings.topic);
+      linkCanvasProduction(body.canvas_production_id,project.id,"voice",{kind:"storyboard",id:body.source_board_id as string,version_id:body.source_version_id as string},id);
     }
     connection.prepare("INSERT INTO voice_batches (id,project_id,source_board_id,source_version_id,job_ids,request_key,request_hash,created_at) VALUES (?,?,?,?,?,?,?,?)")
       .run(batchId, project.id, body.source_board_id as string, body.source_version_id as string, JSON.stringify(ids), requestKey, digest, now);

@@ -1,4 +1,5 @@
 "use client";
+import {CanvasOriginNotice,canvasOriginPayload,canvasWorkbenchAddress} from "./canvas-origin";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { CircleAlert, Clapperboard, Download, History, LoaderCircle, Plus, Save, Sparkles } from "lucide-react";
 import type { ServiceConnection } from "../../lib/connection-types";
@@ -72,7 +73,7 @@ export function StoryboardWorkbench() {
     setBoard(data.versions[0] ? JSON.parse(data.versions[0].content) : data.storyboard.result || null);
     if (inputs) { const values = formFor(data.storyboard); setForm(values); setQuotedForm(JSON.stringify(values)); }
   }
-  function address(id: string) { window.history.replaceState(null, "", "/storyboards?board=" + id); }
+  function address(id: string) { window.history.replaceState(null,"",canvasWorkbenchAddress("/storyboards?board=" + id)); }
   function change(name: keyof Form, value: string) {
     setForm((old) => ({ ...old, [name]: value, ...(name === "project_id" ? { source_script_id: "", source_version_id: "" } : name === "source_script_id" ? { source_version_id: "" } : {}) }));
   }
@@ -152,7 +153,7 @@ export function StoryboardWorkbench() {
     try {
       if (![form.input_price, form.output_price].every((price) => /^\d+(\.\d{1,2})?$/.test(price))) throw new Error("请填写明确的输入和输出单价，最多两位小数；免费本地模型可填 0。");
       const fingerprint = JSON.stringify(form); if (quoteKey.current?.fingerprint !== fingerprint) quoteKey.current = { fingerprint, key: key() };
-      const data = await scriptApi<{ storyboard: StoryboardJob }>("/api/storyboards", post({ ...form, shot_count: Number(form.shot_count), max_tokens: Number(form.max_tokens), input_price_cents: Math.round(Number(form.input_price) * 100), output_price_cents: Math.round(Number(form.output_price) * 100), request_key: quoteKey.current!.key }));
+      const data = await scriptApi<{ storyboard: StoryboardJob }>("/api/storyboards", post({ ...form, ...canvasOriginPayload(), shot_count: Number(form.shot_count), max_tokens: Number(form.max_tokens), input_price_cents: Math.round(Number(form.input_price) * 100), output_price_cents: Math.round(Number(form.output_price) * 100), request_key: quoteKey.current!.key }));
       accept({ storyboard: data.storyboard, versions: [] }); setQuotedForm(fingerprint); address(data.storyboard.id); quoteKey.current = null; setRefresh((old) => old + 1);
       if (window.innerWidth <= 800) requestAnimationFrame(() => document.getElementById("storyboard-quote")?.scrollIntoView({ block: "start" }));
     } catch (failure) { setError(failure instanceof TypeError ? "连接中断，请重试获取报价。" : (failure as Error).message); }
@@ -178,12 +179,13 @@ export function StoryboardWorkbench() {
     setBusy("load"); setError(""); setNotice(""); try { accept(await scriptApi<Detail>("/api/storyboards/" + id), true); address(id); } catch (failure) { setError((failure as Error).message); } finally { setBusy(""); }
   }
   function version(id: string) { const selected = versions.find((entry) => entry.id === id); setSelectedVersion(id); setBoard(selected ? JSON.parse(selected.content) : active?.result || null); }
-  function reset() { setActive(null); setBoard(null); setVersions([]); setError(""); setNotice(""); setQuotedForm(""); window.history.replaceState(null, "", "/storyboards?project=" + form.project_id); }
+  function reset() { setActive(null); setBoard(null); setVersions([]); setError(""); setNotice(""); setQuotedForm(""); window.history.replaceState(null,"",canvasWorkbenchAddress("/storyboards?project=" + form.project_id)); }
 
   return <main className="script-workspace storyboard-workspace" data-has-script={active?.state === "ready"}>
     <div className="heading"><div><p className="eyebrow">工作室 / 镜头规划</p><h1>AI 分镜</h1><p className="subtitle">把一版确认过的剧本，拆成可以逐镜制作的画面与提示词。</p></div><Button variant="outline" disabled={working || dirty} onClick={reset}><Plus data-icon="inline-start" aria-hidden="true" />新建分镜</Button></div>
     {resourceError && <Alert variant="destructive"><CircleAlert aria-hidden="true" /><AlertTitle>创作资源读取失败</AlertTitle><AlertDescription>{resourceError}</AlertDescription><Button variant="outline" onClick={() => setReload((old) => old + 1)}>重新读取</Button></Alert>}
     {error && <Alert variant="destructive" className="script-feedback"><CircleAlert aria-hidden="true" /><AlertTitle>操作未完成</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>}
+    <CanvasOriginNotice action="storyboard" jobIds={active?[active.id]:[]}/>
     {notice && <Alert role="status" className="script-feedback"><Save aria-hidden="true" /><AlertTitle>创作记录已更新</AlertTitle><AlertDescription>{notice}</AlertDescription></Alert>}
     <div className="script-layout"><div className="script-brief-column"><Card className="script-brief"><CardHeader><p className="eyebrow">01 / 剧本与画面风格</p><CardTitle>把故事变成镜头</CardTitle><CardDescription>选择明确的保存版本，分镜会一直保留这份来源。</CardDescription></CardHeader><CardContent>
       {loading ? <Skeleton className="h-96 w-full" /> : <form onSubmit={quote} id="storyboard-brief-form" aria-label="分镜创作需求"><fieldset disabled={working}><FieldGroup>

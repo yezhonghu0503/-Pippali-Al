@@ -15,7 +15,7 @@ export function resolveCanvasResource(projectId:string,kind:CanvasKind,ref:Canva
  if(ref.kind==='script'||ref.kind==='storyboard'){
   const row=db().prepare("SELECT v.title,v.content,v.created_at FROM script_versions v JOIN script_jobs j ON j.id=v.script_id WHERE v.id=? AND j.id=? AND j.project_id=? AND j.kind=? AND j.state='ready'").get(ref.version_id!,ref.id,projectId,ref.kind);
   if(!row)throw new RequestError('请选择本项目已保存的剧本 / 分镜版本',409);
-  return {reference:ref,title:row.title as string,summary:'保存于 '+new Date(Number(row.created_at)).toISOString(),href:(ref.kind==='script'?'/scripts?script=':'/storyboards?board=')+ref.id+'&version='+ref.version_id};
+  return {reference:ref,title:row.title as string,summary:'保存于 '+new Date(Number(row.created_at)).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false}),href:(ref.kind==='script'?'/scripts?script=':'/storyboards?board=')+ref.id+'&version='+ref.version_id};
  }
  const row=db().prepare('SELECT title,plan,created_at FROM assembly_drafts WHERE id=? AND project_id=?').get(ref.id,projectId);if(!row)throw new RequestError('组装草稿不属于本项目或已不可用',409);const plan=JSON.parse(row.plan as string);
  return {reference:ref,title:row.title as string,summary:plan.total_seconds.toFixed(2)+' 秒 · '+plan.timeline.shots.length+' 镜',href:'/assemble?draft='+ref.id};
@@ -34,19 +34,19 @@ export function createCanvas(body:Record<string,unknown>){
  try{const previous=connection.prepare('SELECT id,request_hash FROM canvases WHERE request_key=?').get(key);if(previous){if(previous.request_hash!==digest)throw new RequestError('提交编号已用于不同的画板',409);connection.exec('COMMIT');return canvasDetail(previous.id as string);}
  const id=uuid();connection.prepare('INSERT INTO canvases (id,project_id,title,created_at,updated_at,request_key,request_hash) VALUES (?,?,?,?,?,?,?)').run(id,project.id,name,Date.now(),Date.now(),key,digest);connection.exec('COMMIT');return canvasDetail(id);}catch(error){if(connection.isTransaction)connection.exec('ROLLBACK');throw error;}
 }
-export function saveCanvas(id:string,body:Record<string,unknown>){
+export function saveCanvas(id:string,body:Record<string,unknown>,manageTransaction=true){
  if(!body||typeof body!=='object'||Array.isArray(body))throw new RequestError('画板保存格式无效');
  const name=title(body.title),key=identifier(body.request_key),base=body.base_version_id===null?null:identifier(body.base_version_id);let graph:CanvasGraph;try{graph=validateCanvasGraph(body.graph);}catch(error){throw new RequestError((error as Error).message);}
- const digest=hash({title:name,graph,base}),connection=db();connection.exec('BEGIN IMMEDIATE');
+ const digest=hash({title:name,graph,base}),connection=db();if(manageTransaction)connection.exec('BEGIN IMMEDIATE');
  try{const canvas=findCanvas(id),previous=connection.prepare('SELECT id,request_hash FROM canvas_versions WHERE canvas_id=? AND request_key=?').get(id,key);
-  if(previous){if(previous.request_hash!==digest)throw new RequestError('本次保存内容已变化，请重新保存',409);connection.exec('COMMIT');return canvasDetail(id,previous.id as string);}
+  if(previous){if(previous.request_hash!==digest)throw new RequestError('本次保存内容已变化，请重新保存',409);if(manageTransaction)connection.exec('COMMIT');return canvasDetail(id,previous.id as string);}
   if(canvas.current_version_id!==base)throw new RequestError('画板已有新版本。请先导出本页草稿，再载入最新版本合并，避免覆盖其他修改。',409);
   const count=Number(connection.prepare('SELECT COUNT(*) AS n FROM canvas_versions WHERE canvas_id=?').get(id)!.n);if(count>=200)throw new RequestError('每份画板最多保存 200 个版本，请新建画板继续');
   const refs=graph.nodes.filter(node=>node.data.reference);for(const node of refs)resolveCanvasResource(canvas.project_id as string,node.kind,node.data.reference!);
   const version=uuid(),now=Math.max(Date.now(),Number(canvas.updated_at)+1);connection.prepare('INSERT INTO canvas_versions (id,canvas_id,number,title,graph,created_at,request_key,request_hash,parent_version_id) VALUES (?,?,?,?,?,?,?,?,?)').run(version,id,count+1,name,JSON.stringify(graph),now,key,digest,base);
   for(const node of refs){const ref=node.data.reference!;connection.prepare('INSERT INTO canvas_references (canvas_id,version_id,node_id,kind,resource_id,resource_version_id) VALUES (?,?,?,?,?,?)').run(id,version,node.id,ref.kind,ref.id,ref.version_id||null);}
-  connection.prepare('UPDATE canvases SET title=?,current_version_id=?,updated_at=? WHERE id=?').run(name,version,now,id);connection.exec('COMMIT');return canvasDetail(id);
- }catch(error){if(connection.isTransaction)connection.exec('ROLLBACK');throw error;}
+  connection.prepare('UPDATE canvases SET title=?,current_version_id=?,updated_at=? WHERE id=?').run(name,version,now,id);if(manageTransaction)connection.exec('COMMIT');return canvasDetail(id);
+ }catch(error){if(manageTransaction&&connection.isTransaction)connection.exec('ROLLBACK');throw error;}
 }
 export function canvasResources(query:URLSearchParams){
  const projectId=identifier(query.get('project'));requireProject(projectId);const kind=query.get('kind') as CanvasKind,search=query.get('q')||'',cursor=query.get('before');if(!Object.hasOwn(canvasModules,kind)||['note','review'].includes(kind)||search.length>120||cursor&&!/^\d{1,16}:[a-f0-9]{32}$/.test(cursor))throw new RequestError('画板资源筛选条件无效');
