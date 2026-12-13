@@ -1,4 +1,5 @@
 "use client";
+import { AppSelect } from "@/app/components/form-controls";
 import { useEffect, useRef, useState } from "react";
 import type { AcceptanceData, ProjectDelivery, ReviewStatus } from "../../lib/delivery-types";
 export const reviewLabels:Record<ReviewStatus,string>={pending:"待验收",accepted:"已通过",changes_requested:"需要修改"};
@@ -20,7 +21,7 @@ export function DeliveryAcceptance({delivery,path,onUpdated,onRevise}:{delivery:
  }catch(err){setError((err as Error).message);}finally{setBusy(false);}}
  async function more(){if(!data?.next_cursor)return;setLoading(true);setError("");try{const next=await api<AcceptanceData>(path+"/acceptance?before="+data.next_cursor);setData(old=>old?{...old,reviews:[...old.reviews,...next.reviews],next_cursor:next.next_cursor}:next);}catch(err){setError((err as Error).message);}finally{setLoading(false);}}
  return <details className="delivery-acceptance" open={open} onToggle={e=>setOpen(e.currentTarget.open)}><summary>验收与修改反馈 · {reviewLabels[delivery.review_state]}</summary>
-  {data&&<div><fieldset disabled={busy||loading} className="acceptance-form"><label>验收结果<select aria-label={"交付验收结果 "+delivery.id} value={status} onChange={e=>{setStatus(e.target.value as ReviewStatus);setMessage("");}}><option value="pending">待验收</option><option value="accepted">已通过</option><option value="changes_requested">需要修改</option></select></label>
+  {data&&<div><fieldset disabled={busy||loading} className="acceptance-form"><label>验收结果<AppSelect aria-label={"交付验收结果 "+delivery.id} value={status} onChange={e=>{setStatus(e.target.value as ReviewStatus);setMessage("");}}><option value="pending">待验收</option><option value="accepted">已通过</option><option value="changes_requested">需要修改</option></AppSelect></label>
    <label>验收说明<textarea aria-label={"验收说明 "+delivery.id} maxLength={2000} rows={2} value={note} onChange={e=>setNote(e.target.value)} /></label>
    {status==="changes_requested"&&<><p className="hint">为至少一个需要修改的任务填写意见，反馈将关联此交付中的版本。</p>{data.items.map(item=><label className="acceptance-comment" key={item.run_id}>{item.source_name}<small>交付版本 {item.revision.slice(0,8)}</small><textarea aria-label={"修改意见 "+item.run_id} maxLength={400} rows={2} value={comments[item.run_id]||""} onChange={e=>setComments(old=>({...old,[item.run_id]:e.target.value}))} placeholder="说明要修改的内容，最多400字" /></label>)}</>}
    <div className="version-actions"><button className="text-button" type="button" disabled={busy||(status==="changes_requested"&&!Object.values(comments).some(value=>value.trim()))} onClick={submit}>保存验收结果</button><button className="text-button" type="button" disabled={busy} onClick={()=>{submission.current=null;setReload(value=>value+1);setMessage("");}}>刷新验收记录</button></div>

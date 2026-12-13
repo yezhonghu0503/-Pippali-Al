@@ -1,4 +1,5 @@
 "use client";
+import { AppCheckbox, AppSelect } from "@/app/components/form-controls";
 import type { Timeline } from "../../lib/timeline";
 
 export function TimelineEditor({ value, onChange, disabled, fileLabels, voiceOnly=false }: {
@@ -12,7 +13,7 @@ export function TimelineEditor({ value, onChange, disabled, fileLabels, voiceOnl
         <label>入点（秒）<input type="number" min={0} step="0.01" value={shot.in} onChange={(e) => onChange({ ...value, shots: value.shots.map((item, i) => i === index ? { ...item, in: Number(e.target.value) } : item) })} /></label>
         <label>出点（秒）<input type="number" min={0} step="0.01" placeholder="素材结尾" value={shot.out ?? ""} onChange={(e) => onChange({ ...value, shots: value.shots.map((item, i) => i === index ? { ...item, out: e.target.value === "" ? null : Number(e.target.value) } : item) })} /></label>
       </div>
-      <div className="version-actions"><label><input type="checkbox" checked={shot.keep_audio !== false} onChange={(e) => onChange({ ...value, shots: value.shots.map((item, i) => i === index ? { ...item, keep_audio: e.target.checked } : item) })} /> 保留原声</label>
+      <div className="version-actions"><label><AppCheckbox checked={shot.keep_audio !== false} onChange={(e) => onChange({ ...value, shots: value.shots.map((item, i) => i === index ? { ...item, keep_audio: e.target.checked } : item) })} /> 保留原声</label>
         <button type="button" className="text-button" disabled={disabled || index === 0} onClick={() => {
           const shots = [...value.shots]; [shots[index - 1], shots[index]] = [shots[index], shots[index - 1]]; onChange({ ...value, shots });
         }}>上移</button>
@@ -25,9 +26,9 @@ export function TimelineEditor({ value, onChange, disabled, fileLabels, voiceOnl
     <h3>配音、配乐与音效</h3>
     {value.audio.map((track, index) => <div className="timeline-shot" key={index}>
       <strong>{fileLabels?.[track.file]||track.file}</strong>
-      <label>音频用途<select aria-label={"音频用途 " + track.file} value={track.kind} onChange={(e) => onChange({ ...value, audio: value.audio.map((item, i) => i === index ? { ...item, kind: e.target.value as typeof track.kind } : item) })}>
+      <label>音频用途<AppSelect aria-label={"音频用途 " + track.file} value={track.kind} onChange={(e) => onChange({ ...value, audio: value.audio.map((item, i) => i === index ? { ...item, kind: e.target.value as typeof track.kind } : item) })}>
         <option value="voice">配音</option>{!voiceOnly&&<><option value="music">配乐 · 对白期间自动压低</option><option value="effect">音效</option></>}
-      </select></label>
+      </AppSelect></label>
       <div className="field-row">
         <label>放置位置（秒）<input type="number" min={0} max={60} step="0.01" value={track.start} onChange={(e) => onChange({ ...value, audio: value.audio.map((item, i) => i === index ? { ...item, start: Number(e.target.value) } : item) })} /></label>
         <label>音量（dB）<input type="number" min={-60} max={12} value={track.gain_db} onChange={(e) => onChange({ ...value, audio: value.audio.map((item, i) => i === index ? { ...item, gain_db: Number(e.target.value) } : item) })} /></label>

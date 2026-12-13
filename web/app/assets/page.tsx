@@ -1,4 +1,5 @@
 "use client";
+import { AppFileInput, AppSelect } from "@/app/components/form-controls";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import type { Asset, AssetList, AssetUsage, VoiceAssetUsage, ShotAssetUsage } from "../../lib/asset-types";
@@ -114,7 +115,7 @@ export default function AssetsPage() {
       <section className="panel asset-upload" aria-label="上传素材">
         <div className="panel-head"><h2>收录素材</h2><button className="text-button" disabled={busy} onClick={importHistory}>收录历史任务素材</button></div>
         <form onSubmit={upload}><fieldset disabled={busy}>
-          <div className="asset-upload-fields"><label>选择素材文件<input type="file" ref={fileInput} multiple accept=".mp4,.png,.jpg,.jpeg,.wav,.mp3,.m4a,.md,.txt,.json" onChange={(event) => setFiles(Array.from(event.target.files || []))} /></label>
+          <div className="asset-upload-fields"><label>选择素材文件<AppFileInput ref={fileInput} multiple accept=".mp4,.png,.jpg,.jpeg,.wav,.mp3,.m4a,.md,.txt,.json" onChange={(event) => setFiles(Array.from(event.target.files || []))} /></label>
             <label>上传分类<input maxLength={40} value={uploadCategory} onChange={(e) => setUploadCategory(e.target.value)} /></label>
             <label>上传标签<input placeholder="用逗号分隔" value={uploadTags} onChange={(e) => setUploadTags(e.target.value)} /></label>
             <ProjectSelector label="上传所属项目" value={uploadProject} onChange={setUploadProject} />
@@ -128,8 +129,8 @@ export default function AssetsPage() {
         <section className="panel asset-browser" aria-label="素材列表">
           <div className="panel-head"><h2>{trash ? "回收站" : "全部素材"}</h2><button type="button" className="text-button" disabled={busy} onClick={() => { setTrash(!trash); setSelected(null); setCategory(""); }}>{trash ? "返回素材库" : "查看回收站"}</button></div>
           <div className="asset-filters"><label>搜索素材<input type="search" maxLength={120} placeholder="文件名、分类或标签" value={search} onChange={(e) => setSearch(e.target.value)} /></label>
-            <label>素材类型<select aria-label="素材类型" value={kind} onChange={(e) => setKind(e.target.value)}><option value="">全部类型</option><option value="video">视频</option><option value="image">图片</option><option value="audio">音频</option><option value="document">文档 / 剧本</option></select></label>
-            <label>素材分类<select aria-label="素材分类" value={category} onChange={(e) => setCategory(e.target.value)}><option value="">全部分类</option>{data?.categories.map((value) => <option key={value}>{value}</option>)}</select></label>
+            <label>素材类型<AppSelect aria-label="素材类型" value={kind} onChange={(e) => setKind(e.target.value)}><option value="">全部类型</option><option value="video">视频</option><option value="image">图片</option><option value="audio">音频</option><option value="document">文档 / 剧本</option></AppSelect></label>
+            <label>素材分类<AppSelect aria-label="素材分类" value={category} onChange={(e) => setCategory(e.target.value)}><option value="">全部分类</option>{data?.categories.map((value) => <option key={value}>{value}</option>)}</AppSelect></label>
             <ProjectSelector label="按项目筛选素材" value={projectFilter} onChange={setProjectFilter} emptyLabel="全部项目" /></div>
           <div className="asset-grid">{data?.assets.map((asset) => <button type="button" className={"asset-card" + (selectedId === asset.id ? " selected" : "")} key={asset.id} aria-pressed={selectedId === asset.id} onClick={() => setSelected(asset)}>
             <span className="asset-kind">{kindLabels[asset.kind]}</span><strong>{asset.name}</strong><span>{asset.category} · {fileSize(asset.bytes)}</span>

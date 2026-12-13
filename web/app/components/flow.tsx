@@ -1,4 +1,5 @@
 "use client";
+import { AppSelect } from "@/app/components/form-controls";
 
 import { useEffect, useState } from "react";
 import type { FlowDefinition } from "../../lib/flows";
@@ -48,10 +49,10 @@ export function FlowPanel({ selectedId, snapshot, onSelect, params, trace, kind 
   return <section className="panel flow-panel" aria-label="流程模板">
     <div className="panel-head"><h2>流程模板</h2><span>{definition ? definition.name + " · v" + definition.version : "正在载入"}</span></div>
     <div className="flow-controls">
-      {!snapshot && <label>选用模板<select aria-label="选用模板" value={selectedId} onChange={(event) => {
+      {!snapshot && <label>选用模板<AppSelect aria-label="选用模板" value={selectedId} onChange={(event) => {
         const flow = templates.find((item) => item.id === event.target.value);
         if (flow) onSelect(flow);
-      }}>{templates.map((flow) => <option key={flow.id} value={flow.id}>{flow.name}</option>)}</select></label>}
+      }}>{templates.map((flow) => <option key={flow.id} value={flow.id}>{flow.name}</option>)}</AppSelect></label>}
       <label>新模板名称<input value={name} maxLength={80} onChange={(event) => setName(event.target.value)} placeholder="保存当前步骤与参数" /></label>
       <button type="button" className="text-button" disabled={busy || !name.trim()} onClick={save}>保存为模板</button>
     </div>

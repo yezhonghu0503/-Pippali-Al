@@ -1,4 +1,5 @@
 "use client";
+import { AppFileInput, AppSelect } from "@/app/components/form-controls";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { Alert,AlertTitle,AlertDescription } from "../components/ui/alert";
@@ -195,11 +196,11 @@ export default function VideoPage() {
         <section className="panel review-screen" aria-label="成片预览">
           <div className="panel-head"><h2>成片预览</h2><span>1080P · 24 FPS</span></div>
           {!!versions.length && <div className="version-selectors">
-            <label>查看版本<select aria-label="查看版本" value={viewed?.revision || ""} onChange={(e) => setSelected(e.target.value)}>
-              {versions.map((item, index) => <option key={item.revision} value={item.revision}>版本 {versions.length - index}{item.approved_at ? " · 已交付" : ""}</option>)}</select></label>
-            <label>对比版本<select aria-label="对比版本" value={compare?.revision || ""} onChange={(e) => setCompared(e.target.value)}>
+            <label>查看版本<AppSelect aria-label="查看版本" value={viewed?.revision || ""} onChange={(e) => setSelected(e.target.value)}>
+              {versions.map((item, index) => <option key={item.revision} value={item.revision}>版本 {versions.length - index}{item.approved_at ? " · 已交付" : ""}</option>)}</AppSelect></label>
+            <label>对比版本<AppSelect aria-label="对比版本" value={compare?.revision || ""} onChange={(e) => setCompared(e.target.value)}>
               <option value="">不对比</option>{versions.filter((item) => item.revision !== viewed?.revision).map((item) =>
-                <option key={item.revision} value={item.revision}>版本 {versions.length - versions.indexOf(item)}</option>)}</select></label>
+                <option key={item.revision} value={item.revision}>版本 {versions.length - versions.indexOf(item)}</option>)}</AppSelect></label>
           </div>}
           <div className={"video-previews" + (compare ? " two-videos" : "")}>
             {viewed ? <div><StudioMedia playerRef={player} onTimeUpdate={(event)=>setCurrentTime(event.currentTarget.currentTime)} key={viewed.revision} src={asset(viewed, "preview")} label="成片预览播放器" />
@@ -224,10 +225,10 @@ export default function VideoPage() {
           <form className="video-form" onSubmit={submit}>
             <fieldset disabled={disabled}>
               {!run && <><label>任务名称<input maxLength={80} value={title} onChange={(e) => setTitle(e.target.value)} /></label>
-                <label>镜头视频 MP4<input type="file" multiple accept="video/mp4,.mp4" onChange={(e) => {
+                <label>镜头视频 MP4<AppFileInput multiple accept="video/mp4,.mp4" onChange={(e) => {
                   const files = Array.from(e.target.files || []); if (updateShots(files, libraryVideos)) setVideos(files);
                 }} /></label>
-                <label>配音 / 配乐 / 音效<input type="file" multiple accept=".wav,.mp3,.m4a" onChange={(e) => {
+                <label>配音 / 配乐 / 音效<AppFileInput multiple accept=".wav,.mp3,.m4a" onChange={(e) => {
                   const files = Array.from(e.target.files || []); if (updateAudio(files, libraryAudio)) setAudio(files);
                 }} /></label>
                 <AssetPicker label="从素材库选择镜头" kinds={["video"]} selected={libraryVideos} disabled={!!disabled}
@@ -237,12 +238,12 @@ export default function VideoPage() {
                   projectId={projectId || undefined}
                   onChange={(assets) => { if (updateAudio(audio, assets)) setLibraryAudio(assets); }} />
                 <p className="hint">每个文件最多 32 MB，总计最多 128 MB。上传的素材会自动收录。</p></>}
-              {run && <label>重跑起点<select aria-label="重跑起点" value={stage} onChange={(e) => {
+              {run && <label>重跑起点<AppSelect aria-label="重跑起点" value={stage} onChange={(e) => {
                 setStage(e.target.value);
                 if (["render", "review", "export"].includes(e.target.value)) setTimeline(run.flow_snapshot.params.timeline as Timeline);
               }}><option value="auto">自动 · 只运行变化的步骤</option><option value="source">导入素材及下游</option>
                 <option value="timeline">时间线及下游</option><option value="render">渲染及下游</option><option value="review">仅重新审核已有成片</option>
-                <option value="export" disabled={run.state !== "approved"}>重新打包交付</option></select></label>}
+                <option value="export" disabled={run.state !== "approved"}>重新打包交付</option></AppSelect></label>}
               <TimelineEditor value={timeline} onChange={setTimeline} disabled={!!disabled || ["render", "review", "export"].includes(stage)} />
               {run && <label>返工原因<textarea ref={reasonInput} aria-label="返工原因" rows={2} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} /></label>}
               <button type="submit" className="primary submit" disabled={disabled}>{stage === "export" ? "重新打包交付" : "获取成片运行报价"}</button>

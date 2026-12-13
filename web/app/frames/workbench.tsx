@@ -1,4 +1,5 @@
 "use client";
+import { AppSelect } from "@/app/components/form-controls";
 
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
@@ -342,16 +343,16 @@ export default function Page() {
           <section className="panel review" aria-labelledby="preview-title">
             <div className="panel-head"><h2 id="preview-title">循环预览</h2><span>90 × 90 PX</span></div>
             {versions.length > 0 && <div className="version-selectors">
-              <label>查看版本<select aria-label="查看版本" value={viewed?.revision || ""} onChange={(event) => setSelectedRevision(event.target.value)}>
+              <label>查看版本<AppSelect aria-label="查看版本" value={viewed?.revision || ""} onChange={(event) => setSelectedRevision(event.target.value)}>
                 {versions.map((version) => <option key={version.revision} value={version.revision}>
                   {versionLabel(version)}{version.revision === run?.revision ? " · 当前" : ""}{version.approved_at ? " · 已交付" : ""}
                 </option>)}
-              </select></label>
-              <label>对比版本<select aria-label="对比版本" value={compared?.revision || ""} onChange={(event) => setCompareRevision(event.target.value)}>
+              </AppSelect></label>
+              <label>对比版本<AppSelect aria-label="对比版本" value={compared?.revision || ""} onChange={(event) => setCompareRevision(event.target.value)}>
                 <option value="">不对比</option>
                 {versions.filter((version) => version.revision !== viewed?.revision).map((version) =>
                   <option key={version.revision} value={version.revision}>{versionLabel(version)}</option>)}
-              </select></label>
+              </AppSelect></label>
             </div>}
             <div className={"preview" + (compared ? " comparison" : "")}>
               {viewed ? <>
@@ -404,7 +405,7 @@ export default function Page() {
             <form onSubmit={submit}>
               <fieldset disabled={disabled}>
                 {run?.revision && <label className="billing-mode">重跑起点
-                  <select aria-label="重跑起点" value={rerunFrom} onChange={(event) => {
+                  <AppSelect aria-label="重跑起点" value={rerunFrom} onChange={(event) => {
                     const stage = event.target.value;
                     setRerunFrom(stage);
                     if (["chroma", "loop", "review", "export"].includes(stage)) setBillingMode("local");
@@ -418,7 +419,7 @@ export default function Page() {
                     <option value="loop">选循环及下游</option>
                     <option value="review">审核预览及下游</option>
                     <option value="export" disabled={run.state !== "approved"}>仅重新打包已交付图集</option>
-                  </select>
+                  </AppSelect>
                 </label>}
                 <div className="source-label">{billingMode === "comfyui" ? "参考图" : "输入素材"}</div>
                 {run ? <div className="source-file" title={run.source_name}>{run.source_name}</div> : (
@@ -440,7 +441,7 @@ export default function Page() {
                 <label className="blend-label">接缝补帧<input disabled={["review", "export"].includes(rerunFrom)} type="number" min="0" max="24" step="1" value={blend} onChange={(event) => setBlend(event.target.value)} /></label>
                 <p className="hint">补齐循环首尾的衔接，0 表示不补帧。</p>
                 <label className="billing-mode">费用模式
-                  <select disabled={["chroma", "loop", "review", "export"].includes(rerunFrom)} aria-label="费用模式" value={billingMode} onChange={(event) => {
+                  <AppSelect disabled={["chroma", "loop", "review", "export"].includes(rerunFrom)} aria-label="费用模式" value={billingMode} onChange={(event) => {
                     const next = event.target.value as BillingMode;
                     if (!run && (billingMode === "comfyui") !== (next === "comfyui")) { setVideo(null); setLibraryInput(null); }
                     setBillingMode(next);
@@ -448,14 +449,14 @@ export default function Page() {
                     <option value="local">{run?.input_kind === "image" ? "复用已生成视频 · ¥0.00" : "本地处理 · ¥0.00"}</option>
                     <option value="mock_gpu">模拟 GPU · 演示费用审批</option>
                     <option value="comfyui" disabled={!!run && run.input_kind !== "image"}>ComfyUI 真实生成并处理</option>
-                  </select>
+                  </AppSelect>
                   {run?.input_kind === "video" && <span className="hint">新建参考图任务，可使用 ComfyUI 真实生成。</span>}
                 </label>
                 {billingMode === "comfyui" && <label className="billing-mode">生成连接
-                  <select aria-label="生成连接" required value={connectionId} onChange={(event) => setConnectionId(event.target.value)}>
+                  <AppSelect aria-label="生成连接" required value={connectionId} onChange={(event) => setConnectionId(event.target.value)}>
                     <option value="">请选择连接</option>
                     {connections.filter((item) => item.enabled).map((item) => <option value={item.id} key={item.id}>{item.name}</option>)}
-                  </select>
+                  </AppSelect>
                   <span className="hint">使用连接中已配置的动作工作流。<a href="#connections">配置连接</a></span>
                 </label>}
                 {run?.revision && <label className="reason-label">返工原因（选填）

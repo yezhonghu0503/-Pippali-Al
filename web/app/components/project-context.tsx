@@ -1,4 +1,5 @@
 "use client";
+import { AppSelect } from "@/app/components/form-controls";
 import { useEffect, useState } from "react";
 import type { ProjectOption } from "../../lib/project-types";
 export const projectKindLabels = { video: "视频成片", game_frames: "游戏动作帧", mixed: "综合制作" };
@@ -15,11 +16,11 @@ export function ProjectSelector({ value, onChange, kind, label = "所属项目",
       .finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
   }, [kind]);
-  return <label className="project-selector">{label}<select aria-label={label} value={value} disabled={disabled || loading || !!error} onChange={(e) => onChange(e.target.value)}>
+  return <label className="project-selector">{label}<AppSelect aria-label={label} value={value} disabled={disabled || loading || !!error} onChange={(e) => onChange(e.target.value)}>
     <option value="">{loading ? "载入项目…" : emptyLabel}</option>
     {value && !projects.some((project) => project.id === value) && <option value={value}>当前项目</option>}
     {projects.map((project) => <option key={project.id} value={project.id}>{project.name} · {projectKindLabels[project.kind]}</option>)}
-  </select>{error && <span className="hint" role="alert">{error}</span>}</label>;
+  </AppSelect>{error && <span className="hint" role="alert">{error}</span>}</label>;
 }
 export function ProjectContext({ kind, value, onChange, runId, assignedId, onAssigned, disabled }: {
   kind: string; value: string; onChange: (id: string) => void; runId?: string; assignedId?: string | null;

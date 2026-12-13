@@ -1,4 +1,5 @@
 "use client";
+import { AppCheckbox } from "@/app/components/form-controls";
 import { useEffect, useRef, useState } from "react";
 import type { Asset, AssetKind, AssetList } from "../../lib/asset-types";
 export const kindLabels = { video: "视频", image: "图片", audio: "音频", document: "文档 / 剧本" };
@@ -45,12 +46,12 @@ export function AssetPicker({ label, kinds, selected, onChange, multiple = true,
   return <details className="asset-picker" open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
     <summary>{label}<span>{selected.length ? " · 已选 " + selected.length + " 项" : ""}</span></summary>
     <div className="asset-picker-body"><fieldset disabled={disabled}>
-      {projectId && <label className="project-only"><input type="checkbox" checked={projectOnly} onChange={(e) => setProjectOnly(e.target.checked)} /> 仅显示当前项目素材</label>}
+      {projectId && <label className="project-only"><AppCheckbox checked={projectOnly} onChange={(e) => setProjectOnly(e.target.checked)} /> 仅显示当前项目素材</label>}
       <div className="asset-picker-toolbar"><input aria-label={label + "搜索"} placeholder="搜索文件名、分类或标签" maxLength={120} value={search} onChange={(e) => setSearch(e.target.value)} />
         <button type="button" className="text-button" onClick={() => setReload((n) => n + 1)}>刷新列表</button></div>
       {selected.length > 0 && <div className="selected-assets">{selected.map((asset) => <button type="button" key={asset.id} onClick={() => onChange(selected.filter((item) => item.id !== asset.id))} aria-label={"移除所选素材 " + asset.name}>{asset.name} ×</button>)}</div>}
       <div className="asset-picker-list">{data?.assets.filter((asset) => kinds.includes(asset.kind)).map((asset) => <label key={asset.id}>
-        <input type="checkbox" checked={selected.some((item) => item.id === asset.id)} onChange={(event) => onChange(event.target.checked ? multiple ? [...selected, asset] : [asset] : selected.filter((item) => item.id !== asset.id))} />
+        <AppCheckbox checked={selected.some((item) => item.id === asset.id)} onChange={(event) => onChange(event.target.checked ? multiple ? [...selected, asset] : [asset] : selected.filter((item) => item.id !== asset.id))} />
         <span>{asset.name}<small>{asset.category} · {kindLabels[asset.kind]} · {fileSize(asset.bytes)}</small></span>
       </label>)}</div>
       {busy && <p className="hint" role="status">正在载入素材…</p>}

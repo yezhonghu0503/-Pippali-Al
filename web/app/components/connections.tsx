@@ -1,4 +1,5 @@
 "use client";
+import { AppFileInput } from "@/app/components/form-controls";
 
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
@@ -91,7 +92,7 @@ export function Connections({ onChange }: { onChange: (connections: ServiceConne
           <label>连接名称<input name="name" required maxLength={80} placeholder="工作室 ComfyUI" /></label>
           <label>服务地址<input name="base_url" required type="url" placeholder="https://comfy.example.com" /></label>
           <label>API 密钥（可留空）<input name="api_key" type="password" autoComplete="new-password" maxLength={4096} /></label>
-          <label>API 格式工作流 JSON<input name="workflow" required type="file" accept=".json,application/json" /></label>
+          <label>API 格式工作流 JSON<AppFileInput name="workflow" required accept=".json,application/json" /></label>
           <label>LoadImage 节点 ID<input name="image_node" required placeholder="例如 10" /></label>
           <label>视频输出节点 ID<input name="output_node" required placeholder="例如 50" /></label>
           <label>每小时价格（元）<input name="hourly" required inputMode="decimal" placeholder="请填供应商价格" /></label>
