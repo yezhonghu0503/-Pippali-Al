@@ -457,6 +457,7 @@ p{text-wrap:pretty}
 .studio-masthead-inner{max-width:1116px;min-height:68px;margin:auto;display:flex;justify-content:space-between;align-items:center;gap:22px;padding:12px 20px;background:var(--nav-glass);border:1px solid var(--glass-edge);border-radius:22px;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);box-shadow:var(--surface-shadow)}
 .studio-wordmark{display:flex;align-items:center;gap:9px;color:var(--foreground);font-size:27px;font-weight:650;letter-spacing:-1px;text-decoration:none;white-space:nowrap}
 .studio-logo{display:block;height:48px;width:auto}
+.studio-sheet-logo{display:block;height:44px;width:auto}
 .studio-brand-symbol{display:grid;place-items:center;width:30px;height:30px;border-radius:10px;background:var(--button-soft);color:var(--primary);box-shadow:var(--button-soft-shadow)}
 .studio-brand-symbol svg{width:19px;height:19px;stroke-width:1.65}
 .studio-wordmark .studio-brand-tail{font-size:11px;letter-spacing:.2px;color:var(--muted-foreground);font-weight:400;align-self:end;padding-bottom:5px}
@@ -889,3 +890,87 @@ p{text-wrap:pretty}
 .app-file-button:focus-visible{outline:2px solid var(--ring);outline-offset:2px}
 .app-file-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;color:var(--foreground)}
 .app-file-name[data-empty]{color:var(--muted-foreground)}
+/* Full-screen canvas: sidebar + full-bleed flow + floating controls */
+.studio-fullscreen{position:fixed;inset:0;overflow:hidden;background:var(--background)}
+.canvas-fullscreen{position:relative;height:100%;display:grid;grid-template-columns:252px minmax(0,1fr);padding:0;min-width:0}
+.canvas-fullscreen[data-sidebar=false]{grid-template-columns:0 minmax(0,1fr)}
+.canvas-sidebar{display:flex;flex-direction:column;gap:18px;min-width:0;overflow:hidden;padding:14px 10px 12px;background:var(--card);border-right:1px solid var(--border)}
+.canvas-fullscreen[data-sidebar=false] .canvas-sidebar{visibility:hidden;padding:0;border:0}
+.canvas-sidebar-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 4px}
+.canvas-sidebar-brand{display:flex;align-items:center;gap:10px;min-width:0;color:var(--foreground);text-decoration:none;font-weight:600;font-size:15px}
+.canvas-sidebar-brand img{width:28px;height:28px;object-fit:contain}
+.canvas-sidebar-actions{display:flex;flex-direction:column;gap:2px}
+.canvas-sidebar-actions>button,.canvas-sidebar-actions>a{display:flex;align-items:center;gap:12px;height:38px;padding:0 10px;border:0;border-radius:10px;background:none;color:var(--foreground);font:inherit;font-size:14px;text-decoration:none;cursor:pointer;text-align:left}
+.canvas-sidebar-actions>button:hover,.canvas-sidebar-actions>a:hover{background:var(--muted)}
+.canvas-sidebar-actions>button:disabled{opacity:.5;cursor:default}
+.canvas-sidebar-actions svg{width:18px;height:18px;color:var(--muted-foreground)}
+.canvas-sidebar-section{display:flex;flex-direction:column;gap:8px;min-height:0}
+.canvas-sidebar-label{display:flex;align-items:center;justify-content:space-between;padding:0 10px;font-size:12px;font-weight:600;color:var(--muted-foreground)}
+.canvas-sidebar .canvas-sidebar-select{width:100%;height:36px;min-height:36px;font-size:13px}
+.canvas-sidebar-boards{flex:1;overflow:hidden}
+.canvas-sidebar-boards ul{list-style:none;margin:0;padding:0;overflow-y:auto;display:flex;flex-direction:column;gap:2px;scrollbar-width:thin}
+.canvas-board-item{display:flex;align-items:center;gap:10px;width:100%;padding:8px 10px;border:0;border-radius:10px;background:none;color:var(--foreground);font:inherit;text-align:left;cursor:pointer}
+.canvas-board-item:hover{background:var(--muted)}
+.canvas-board-item[aria-current=page]{background:var(--secondary)}
+.canvas-board-item>svg{width:16px;height:16px;flex:none;color:var(--muted-foreground)}
+.canvas-board-item>span{display:flex;flex-direction:column;min-width:0}
+.canvas-board-item strong{font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.canvas-board-item small{font-size:11px;color:var(--muted-foreground);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.canvas-sidebar-foot{display:flex;align-items:center;gap:8px;padding:0 4px;font-size:11px;color:var(--muted-foreground);font-variant-numeric:tabular-nums}
+.canvas-fullscreen .canvas-stage{position:relative;min-width:0;height:100%;border-radius:0;box-shadow:none;overflow:hidden;background:var(--background)}
+.canvas-fullscreen .canvas-flow{position:absolute;inset:0;height:auto}
+.canvas-fullscreen .react-flow__controls{border-radius:12px;overflow:hidden;box-shadow:0 0 0 1px var(--glass-edge),0 8px 24px -16px color-mix(in srgb,var(--foreground) 30%,transparent);margin:16px}
+.canvas-fullscreen .react-flow__minimap{border-radius:12px;overflow:hidden;margin:16px}
+.canvas-float{position:absolute;top:14px;z-index:5;display:flex;align-items:center;gap:8px}
+.canvas-float-start{left:14px}
+.canvas-float-end{right:14px}
+.canvas-float-start>button,.canvas-float-group,.canvas-sync,.canvas-float .canvas-title-input{box-shadow:0 0 0 1px var(--glass-edge),0 8px 24px -16px color-mix(in srgb,var(--foreground) 30%,transparent)}
+.canvas-float-group{display:flex;align-items:center;gap:2px;padding:3px;border-radius:999px}
+.canvas-float-group [data-active=true]{background:var(--secondary)}
+.canvas-float>button{border-radius:999px;height:40px}
+.canvas-float .canvas-title-input{width:240px;height:40px;border-radius:999px;border-color:transparent;padding:0 16px;font-weight:600;font-size:14px}
+.canvas-float .canvas-title-input:focus-visible{border-color:var(--ring)}
+.canvas-sync{display:inline-flex;align-items:center;gap:6px;height:40px;padding:0 14px;border-radius:999px;font-size:12px;color:var(--muted-foreground);white-space:nowrap}
+.canvas-sync svg{width:15px;height:15px}
+.canvas-sync[data-state=saving] svg{animation:canvas-spin 1s linear infinite}
+.canvas-sync[data-state=error]{color:var(--destructive)}
+@keyframes canvas-spin{to{transform:rotate(360deg)}}
+.canvas-fullscreen .canvas-empty{z-index:2}
+.canvas-fullscreen .canvas-empty>button,.canvas-fullscreen .canvas-empty a{pointer-events:auto;margin-top:14px}
+.canvas-empty kbd,.canvas-menu kbd{display:inline-flex;align-items:center;justify-content:center;min-width:22px;height:22px;padding:0 6px;margin:0 3px;border-radius:6px;border:1px solid var(--border);background:var(--muted);font:500 11px/1 inherit;color:var(--muted-foreground)}
+.canvas-dock{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);z-index:5;display:flex;align-items:center;gap:2px;padding:5px;border-radius:999px;background:var(--card);box-shadow:0 0 0 1px var(--glass-edge),0 12px 32px -18px color-mix(in srgb,var(--foreground) 35%,transparent)}
+.canvas-dock>button:first-child{border-radius:999px}
+.canvas-dock-divider{width:1px;height:22px;margin:0 6px;background:var(--border)}
+.canvas-toasts{position:absolute;top:66px;left:50%;transform:translateX(-50%);z-index:6;width:min(520px,calc(100% - 28px));display:flex;flex-direction:column;gap:8px}
+.canvas-fullscreen .canvas-feedback{margin:0;box-shadow:0 12px 32px -18px color-mix(in srgb,var(--foreground) 35%,transparent)}
+.canvas-fullscreen .canvas-notice{align-self:center;padding:8px 16px;border-radius:999px;background:var(--foreground);color:var(--background);font-size:12px;line-height:1.5;box-shadow:0 12px 32px -18px color-mix(in srgb,var(--foreground) 45%,transparent)}
+.canvas-menu-backdrop{position:fixed;inset:0;z-index:40}
+.canvas-menu{position:fixed;z-index:41;width:240px;padding:8px;border-radius:16px;background:var(--popover,var(--card));color:var(--popover-foreground,var(--foreground));box-shadow:0 0 0 1px var(--glass-edge),0 18px 44px -20px color-mix(in srgb,var(--foreground) 45%,transparent);animation:canvas-menu-in 120ms ease-out}
+@keyframes canvas-menu-in{from{opacity:0;transform:scale(.97) translateY(-4px)}}
+.canvas-menu-label{margin:2px 10px 6px;font-size:12px;color:var(--muted-foreground);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.canvas-menu button{display:flex;align-items:center;gap:12px;width:100%;height:38px;padding:0 10px;border:0;border-radius:10px;background:none;color:inherit;font:inherit;font-size:14px;cursor:pointer;text-align:left}
+.canvas-menu button:hover,.canvas-menu button:focus-visible{background:var(--muted);outline:none}
+.canvas-menu button:disabled{opacity:.45;cursor:default}
+.canvas-menu button>svg{width:18px;height:18px;color:var(--muted-foreground)}
+.canvas-menu button>span{flex:1}
+.canvas-menu kbd{margin:0}
+.canvas-menu-divider{display:block;height:1px;margin:6px 4px;background:var(--border)}
+.canvas-menu .canvas-menu-danger{color:var(--destructive)}
+.canvas-menu .canvas-menu-danger>svg{color:var(--destructive)}
+.canvas-fullscreen .canvas-inspector{position:absolute;top:66px;right:14px;bottom:14px;z-index:7;width:340px;max-height:none;overflow-y:auto;padding:14px 16px 16px;border-radius:18px;box-shadow:0 0 0 1px var(--glass-edge),0 18px 44px -22px color-mix(in srgb,var(--foreground) 40%,transparent);animation:canvas-panel-in 160ms ease-out}
+@keyframes canvas-panel-in{from{opacity:0;transform:translateX(12px)}}
+.canvas-inspector-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;font-size:15px}
+.canvas-fullscreen[data-panel=true] .react-flow__minimap{visibility:hidden}
+.react-flow__node.dragging .creative-node{box-shadow:0 0 0 1px var(--primary),0 22px 40px -20px color-mix(in srgb,var(--foreground) 45%,transparent);cursor:grabbing}
+.react-flow__node{will-change:transform}
+@media(max-width:900px){.canvas-fullscreen{grid-template-columns:0 minmax(0,1fr)}.canvas-fullscreen[data-sidebar=true] .canvas-sidebar{visibility:visible;position:absolute;z-index:30;top:0;bottom:0;left:0;width:260px;padding:14px 10px 12px;border-right:1px solid var(--border);box-shadow:20px 0 40px -30px color-mix(in srgb,var(--foreground) 40%,transparent)}.canvas-float .canvas-title-input{width:170px}.canvas-sync{width:40px;padding:0;justify-content:center;font-size:0;gap:0}}
+@media(max-width:640px){.canvas-float-end{top:62px}.canvas-float-group{display:none}.canvas-fullscreen .canvas-inspector{top:auto;left:8px;right:8px;bottom:8px;width:auto;max-height:60vh}.canvas-toasts{top:110px}.canvas-fullscreen .react-flow__minimap{display:none}}
+.canvas-menu,.canvas-fullscreen .canvas-inspector,.canvas-dock,.canvas-float-start>button,.canvas-float-group,.canvas-sync,.canvas-float .canvas-title-input,.canvas-sidebar{background:linear-gradient(var(--card),var(--card)),var(--background);backdrop-filter:blur(18px)}
+.canvas-sidebar-scrim{display:none}
+@media(max-width:900px){.canvas-sidebar-scrim{display:block;position:absolute;inset:0;z-index:29;background:color-mix(in srgb,var(--foreground) 18%,transparent)}}
+.studio-fullscreen>.canvas-fullscreen{width:100%;max-width:none;margin:0;padding:0}
+.canvas-pending-link{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:40;overflow:visible}.canvas-pending-link path{fill:none;stroke:var(--primary);stroke-width:1.6}.canvas-pending-link circle{fill:var(--primary)}
+.canvas-flow .react-flow{--xy-selection-background-color:color-mix(in srgb,var(--primary) 7%,transparent);--xy-selection-border:1px solid color-mix(in srgb,var(--primary) 55%,transparent)}.canvas-flow .react-flow__pane,.canvas-flow .react-flow__pane.selection{cursor:default}.canvas-flow .react-flow__pane.dragging{cursor:grabbing}.canvas-flow .react-flow__nodesselection-rect{border-radius:22px;cursor:grab}
+.canvas-flow .react-flow__node,.canvas-flow .react-flow__node.selectable,.canvas-flow .react-flow__node.draggable,.canvas-flow .react-flow__node.dragging,.canvas-flow .react-flow__node.dragging .creative-node,.canvas-flow .react-flow__edge,.canvas-flow .react-flow__edge.selectable,.canvas-flow .react-flow__pane.dragging,.canvas-flow .react-flow__nodesselection-rect{cursor:default}
+.canvas-flow .react-flow__nodesselection-rect{background:none;border:0;border-radius:0;overflow:visible}.canvas-flow .react-flow__nodesselection-rect::before{content:"";position:absolute;inset:-14px;border-radius:32px;background:var(--xy-selection-background-color);border:var(--xy-selection-border);pointer-events:auto}
+.canvas-flow .react-flow .react-flow__pane::before,.canvas-flow .react-flow .react-flow__pane.selection::before,.canvas-flow .react-flow .react-flow__pane.draggable::before,.canvas-flow .react-flow .react-flow__pane.selection{cursor:default}.canvas-flow .react-flow .react-flow__pane.dragging,.canvas-flow .react-flow .react-flow__pane.dragging::before{cursor:grabbing}

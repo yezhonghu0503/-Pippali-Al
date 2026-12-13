@@ -375,6 +375,13 @@ export function db() {
       }
       connection.exec("CREATE INDEX IF NOT EXISTS project_deliveries_parent ON project_deliveries(parent_delivery_id)");
       const connectionColumns = connection.prepare("PRAGMA table_info(connections)").all();
+      const canvasColumns = connection.prepare("PRAGMA table_info(canvases)").all();
+      if (!canvasColumns.some((column) => column.name === "draft_graph")) {
+        connection.exec("ALTER TABLE canvases ADD COLUMN draft_graph TEXT");
+        connection.exec("ALTER TABLE canvases ADD COLUMN draft_title TEXT");
+        connection.exec("ALTER TABLE canvases ADD COLUMN draft_base_version_id TEXT");
+        connection.exec("ALTER TABLE canvases ADD COLUMN draft_updated_at INTEGER");
+      }
       const creativeColumns = connection.prepare("PRAGMA table_info(script_jobs)").all();
       if (!creativeColumns.some((column) => column.name === "kind")) connection.exec("ALTER TABLE script_jobs ADD COLUMN kind TEXT NOT NULL DEFAULT 'script'");
       if (!creativeColumns.some((column) => column.name === "origin")) connection.exec("ALTER TABLE script_jobs ADD COLUMN origin TEXT NOT NULL DEFAULT 'generated'");

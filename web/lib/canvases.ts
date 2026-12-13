@@ -23,9 +23,19 @@ export function resolveCanvasResource(projectId:string,kind:CanvasKind,ref:Canva
 export function canvasDetail(id:string,versionId?:string|null){
  const canvas=findCanvas(id),selected=versionId?identifier(versionId):canvas.current_version_id as string|null;
  const version=selected?db().prepare('SELECT id,number,title,graph,created_at FROM canvas_versions WHERE id=? AND canvas_id=?').get(selected,id):null;if(selected&&!version)throw new RequestError('找不到这份画板版本',404);
- const graph=version?JSON.parse(version.graph as string) as CanvasGraph:emptyCanvas(),resources:Record<string,CanvasResource|null>={};
+ const draft=!versionId&&typeof canvas.draft_graph==='string'&&(canvas.draft_base_version_id??null)===(canvas.current_version_id??null)?{title:canvas.draft_title as string,graph:JSON.parse(canvas.draft_graph) as CanvasGraph,updated_at:canvas.draft_updated_at as number}:null;
+ const graph=draft?draft.graph:version?JSON.parse(version.graph as string) as CanvasGraph:emptyCanvas(),resources:Record<string,CanvasResource|null>={};
  for(const node of graph.nodes)if(node.data.reference){const ref=node.data.reference;try{resources[referenceKey(ref)]=resolveCanvasResource(canvas.project_id as string,node.kind,ref);}catch(error){if(!(error instanceof RequestError))throw error;resources[referenceKey(ref)]=null;}}
- return {canvas:{id:canvas.id as string,project_id:canvas.project_id as string,title:canvas.title as string,current_version_id:canvas.current_version_id as string|null,updated_at:canvas.updated_at as number},version:version?{id:version.id as string,number:version.number as number,title:version.title as string,created_at:version.created_at as number}:null,graph,resources,versions:db().prepare('SELECT id,number,title,created_at FROM canvas_versions WHERE canvas_id=? ORDER BY number DESC LIMIT 200').all(id)};
+ return {canvas:{id:canvas.id as string,project_id:canvas.project_id as string,title:canvas.title as string,current_version_id:canvas.current_version_id as string|null,updated_at:canvas.updated_at as number},version:version?{id:version.id as string,number:version.number as number,title:version.title as string,created_at:version.created_at as number}:null,draft:draft?{title:draft.title,updated_at:draft.updated_at}:null,graph,resources,versions:db().prepare('SELECT id,number,title,created_at FROM canvas_versions WHERE canvas_id=? ORDER BY number DESC LIMIT 200').all(id)};
+}
+export function listRecentCanvases(){return db().prepare('SELECT c.id,c.title,c.project_id,p.name AS project_name,c.current_version_id,c.updated_at FROM canvases c JOIN projects p ON p.id=c.project_id ORDER BY c.updated_at DESC,c.id DESC LIMIT 30').all();}
+export function saveCanvasDraft(id:string,body:Record<string,unknown>){
+ if(!body||typeof body!=='object'||Array.isArray(body))throw new RequestError('画板草稿格式无效');
+ const name=title(body.title),base=body.base_version_id===null?null:identifier(body.base_version_id);let graph:CanvasGraph;try{graph=validateCanvasGraph(body.graph);}catch(error){throw new RequestError((error as Error).message);}
+ const connection=db();connection.exec('BEGIN IMMEDIATE');
+ try{const canvas=findCanvas(id);if((canvas.current_version_id??null)!==base)throw new RequestError('画板已有新版本。请先导出本页草稿，再载入最新版本合并，避免覆盖其他修改。',409);
+  const now=Math.max(Date.now(),Number(canvas.updated_at)+1);connection.prepare('UPDATE canvases SET title=?,draft_graph=?,draft_title=?,draft_base_version_id=?,draft_updated_at=?,updated_at=? WHERE id=?').run(name,JSON.stringify(graph),name,base,now,now,id);connection.exec('COMMIT');return {id,title:name,updated_at:now};
+ }catch(error){if(connection.isTransaction)connection.exec('ROLLBACK');throw error;}
 }
 export function listCanvases(projectId:string){requireProject(identifier(projectId));return db().prepare('SELECT id,title,current_version_id,updated_at FROM canvases WHERE project_id=? ORDER BY updated_at DESC,id DESC LIMIT 30').all(projectId);}
 export function createCanvas(body:Record<string,unknown>){
@@ -45,7 +55,7 @@ export function saveCanvas(id:string,body:Record<string,unknown>,manageTransacti
   const refs=graph.nodes.filter(node=>node.data.reference);for(const node of refs)resolveCanvasResource(canvas.project_id as string,node.kind,node.data.reference!);
   const version=uuid(),now=Math.max(Date.now(),Number(canvas.updated_at)+1);connection.prepare('INSERT INTO canvas_versions (id,canvas_id,number,title,graph,created_at,request_key,request_hash,parent_version_id) VALUES (?,?,?,?,?,?,?,?,?)').run(version,id,count+1,name,JSON.stringify(graph),now,key,digest,base);
   for(const node of refs){const ref=node.data.reference!;connection.prepare('INSERT INTO canvas_references (canvas_id,version_id,node_id,kind,resource_id,resource_version_id) VALUES (?,?,?,?,?,?)').run(id,version,node.id,ref.kind,ref.id,ref.version_id||null);}
-  connection.prepare('UPDATE canvases SET title=?,current_version_id=?,updated_at=? WHERE id=?').run(name,version,now,id);if(manageTransaction)connection.exec('COMMIT');return canvasDetail(id);
+  connection.prepare('UPDATE canvases SET title=?,current_version_id=?,updated_at=?,draft_graph=NULL,draft_title=NULL,draft_base_version_id=NULL,draft_updated_at=NULL WHERE id=?').run(name,version,now,id);if(manageTransaction)connection.exec('COMMIT');return canvasDetail(id);
  }catch(error){if(manageTransaction&&connection.isTransaction)connection.exec('ROLLBACK');throw error;}
 }
 export function canvasResources(query:URLSearchParams){
