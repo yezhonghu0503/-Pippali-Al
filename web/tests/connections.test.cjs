@@ -51,7 +51,10 @@ test('service connection management', { timeout: 60000 }, async (t) => {
     if (mode === 'malformed') { response.end('<html>' + token + '</html>'); return; }
     if (mode === 'oversized') { response.end(JSON.stringify({ padding: 'x'.repeat(2_000_001) })); return; }
     if (mode === 'bad-models') { response.end(JSON.stringify({ data: [{ id: 123 }] })); return; }
-    if (mode === 'empty') { response.end(JSON.stringify({ data: [] })); return; }
+    const chat = request.url.endsWith('/chat/completions');
+    if (mode === 'empty') { if (chat) response.writeHead(404).end('{"error":"unknown model"}'); else response.end(JSON.stringify({ data: [] })); return; }
+    // MiniMax-style provider: no model list, but chat works.
+    if (mode === 'no-list') { if (chat) response.end(JSON.stringify({ choices: [{ message: { role: 'assistant', content: 'pong' } }] })); else response.writeHead(404).end('{}'); return; }
     response.end(JSON.stringify({ data: [{ id: 'model-a' }, { id: 'model-b' }, { id: token }] }));
   });
   await new Promise((done) => upstream.listen(0, '127.0.0.1', done));
@@ -182,6 +185,17 @@ test('service connection management', { timeout: 60000 }, async (t) => {
     assert.equal(recovered.status, 200); service = recovered.body.connection;
   });
 
+  await t.test('a provider without a model list is checked with one short chat request', async () => {
+    mode = 'no-list'; const before = calls.length;
+    const checked = await request('/api/connections/' + service.id + '/check', 'POST');
+    assert.equal(checked.status, 200, JSON.stringify(checked.body)); assertPrivate(checked.body);
+    assert.deepEqual(checked.body.models, [service.model]);
+    assert.deepEqual(calls.slice(before).map((call) => call.method + ' ' + call.path), ['GET /v1/models', 'POST /v1/chat/completions']);
+    mode = 'ok';
+    const listed = await request('/api/connections/' + service.id + '/check', 'POST');
+    assert.equal(listed.status, 200); assert.equal(calls.at(-1).path, '/v1/models'); service = listed.body.connection;
+  });
+
   await t.test('a concurrent edit prevents an obsolete test from replacing current status', async () => {
     mode = 'hold'; heldResponse = undefined;
     const pending = request('/api/connections/' + service.id + '/check', 'POST');
@@ -195,14 +209,14 @@ test('service connection management', { timeout: 60000 }, async (t) => {
   });
 
   await t.test('API connections cannot be used as ComfyUI generation services; no charge or job is created', async () => {
-    const runId = 'b'.repeat(32);
+    const runId = 'b'.repeat(32); const callsBefore = calls.length;
     database.prepare("INSERT INTO runs (id,source_name,state,action,blend,queued_at,history_imported,input_kind) VALUES (?,?,'awaiting_cost_approval','review',0,?,1,'image')")
       .run(runId, '隔离类型校验', Date.now());
     const result = await request('/api/runs/' + runId, 'POST', { action: 'review', billing_mode: 'comfyui', connection_id: service.id, start: null, end: null, blend: 0 });
     assert.equal(result.status, 400); assert.match(result.body.error, /ComfyUI/);
     assert.equal(database.prepare('SELECT COUNT(*) AS n FROM cost_quotes').get().n, 0);
     assert.equal(database.prepare('SELECT COUNT(*) AS n FROM remote_jobs').get().n, 0);
-    assert.ok(calls.every((call) => call.method === 'GET'));
+    assert.equal(calls.length, callsBefore, 'a refused run must not call the provider');
     assert.equal(readFileSync(join(directory, '.vault-key')).length, 32);
   });
 

@@ -6,7 +6,7 @@ import {canvasModules,validateCanvasGraph,referenceKey,emptyCanvas,type CanvasKi
 const uuid=()=>randomUUID().replaceAll('-',''),hash=(value:unknown)=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
 function identifier(value:unknown){if(typeof value!=='string'||!idPattern.test(value))throw new RequestError('画板或版本编号无效');return value;}
 function title(value:unknown){if(typeof value!=='string'||!value.trim()||value.length>80||/[\x00-\x1f]/.test(value))throw new RequestError('画板名称须为 1–80 字');return value.trim();}
-function findCanvas(id:string){const row=db().prepare('SELECT * FROM canvases WHERE id=?').get(identifier(id));if(!row)throw new RequestError('找不到这份画板',404);return row;}
+function findCanvas(id:string){const row=db().prepare('SELECT * FROM canvases WHERE id=? AND deleted_at IS NULL').get(identifier(id));if(!row)throw new RequestError('找不到这份画板',404);return row;}
 export function resolveCanvasResource(projectId:string,kind:CanvasKind,ref:CanvasReference):CanvasResource{
  if(ref.kind==='asset'){
   const asset=findAsset(ref.id);if(!asset||asset.kind!==kind||!db().prepare("SELECT 1 FROM project_assets WHERE project_id=? AND asset_id=? UNION ALL SELECT 1 FROM canvas_references r JOIN canvases c ON c.id=r.canvas_id WHERE c.project_id=? AND r.kind='asset' AND r.resource_id=? LIMIT 1").get(projectId,ref.id,projectId,ref.id))throw new RequestError('素材不可用或不属于本项目，请重新关联',409);
@@ -28,7 +28,9 @@ export function canvasDetail(id:string,versionId?:string|null){
  for(const node of graph.nodes)if(node.data.reference){const ref=node.data.reference;try{resources[referenceKey(ref)]=resolveCanvasResource(canvas.project_id as string,node.kind,ref);}catch(error){if(!(error instanceof RequestError))throw error;resources[referenceKey(ref)]=null;}}
  return {canvas:{id:canvas.id as string,project_id:canvas.project_id as string,title:canvas.title as string,current_version_id:canvas.current_version_id as string|null,updated_at:canvas.updated_at as number},version:version?{id:version.id as string,number:version.number as number,title:version.title as string,created_at:version.created_at as number}:null,draft:draft?{title:draft.title,updated_at:draft.updated_at}:null,graph,resources,versions:db().prepare('SELECT id,number,title,created_at FROM canvas_versions WHERE canvas_id=? ORDER BY number DESC LIMIT 200').all(id)};
 }
-export function listRecentCanvases(){return db().prepare('SELECT c.id,c.title,c.project_id,p.name AS project_name,c.current_version_id,c.updated_at FROM canvases c JOIN projects p ON p.id=c.project_id ORDER BY c.updated_at DESC,c.id DESC LIMIT 30').all();}
+export function deleteCanvas(id:string){const canvas=findCanvas(id);db().prepare('UPDATE canvases SET deleted_at=? WHERE id=? AND deleted_at IS NULL').run(Date.now(),canvas.id);return {id:canvas.id as string,title:canvas.title as string};}
+export function restoreCanvas(id:string){const row=db().prepare('SELECT id FROM canvases WHERE id=? AND deleted_at IS NOT NULL').get(identifier(id));if(!row)throw new RequestError('找不到要恢复的画板',404);db().prepare('UPDATE canvases SET deleted_at=NULL WHERE id=?').run(row.id);return canvasDetail(row.id as string);}
+export function listRecentCanvases(){return db().prepare('SELECT c.id,c.title,c.project_id,p.name AS project_name,c.current_version_id,c.updated_at FROM canvases c JOIN projects p ON p.id=c.project_id WHERE c.deleted_at IS NULL ORDER BY c.updated_at DESC,c.id DESC LIMIT 30').all();}
 export function saveCanvasDraft(id:string,body:Record<string,unknown>){
  if(!body||typeof body!=='object'||Array.isArray(body))throw new RequestError('画板草稿格式无效');
  const name=title(body.title),base=body.base_version_id===null?null:identifier(body.base_version_id);let graph:CanvasGraph;try{graph=validateCanvasGraph(body.graph);}catch(error){throw new RequestError((error as Error).message);}
@@ -37,7 +39,7 @@ export function saveCanvasDraft(id:string,body:Record<string,unknown>){
   const now=Math.max(Date.now(),Number(canvas.updated_at)+1);connection.prepare('UPDATE canvases SET title=?,draft_graph=?,draft_title=?,draft_base_version_id=?,draft_updated_at=?,updated_at=? WHERE id=?').run(name,JSON.stringify(graph),name,base,now,now,id);connection.exec('COMMIT');return {id,title:name,updated_at:now};
  }catch(error){if(connection.isTransaction)connection.exec('ROLLBACK');throw error;}
 }
-export function listCanvases(projectId:string){requireProject(identifier(projectId));return db().prepare('SELECT id,title,current_version_id,updated_at FROM canvases WHERE project_id=? ORDER BY updated_at DESC,id DESC LIMIT 30').all(projectId);}
+export function listCanvases(projectId:string){requireProject(identifier(projectId));return db().prepare('SELECT id,title,current_version_id,updated_at FROM canvases WHERE project_id=? AND deleted_at IS NULL ORDER BY updated_at DESC,id DESC LIMIT 30').all(projectId);}
 export function createCanvas(body:Record<string,unknown>){
  if(!body||typeof body!=='object'||Array.isArray(body))throw new RequestError('画板信息格式无效');
  const project=requireProject(identifier(body.project_id))!,name=title(body.title),key=identifier(body.request_key),digest=hash({project:project.id,title:name}),connection=db();connection.exec('BEGIN IMMEDIATE');

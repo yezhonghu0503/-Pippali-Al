@@ -61,6 +61,20 @@ test('project canvas persistence, typed graphs and immutable resource references
   const pinned=(await api('/api/canvases/'+id+'?version='+version.canvas.current_version_id)).body;assert.equal(pinned.draft,null);assert.equal(pinned.graph.nodes.length,1);
   assert.equal(database.prepare('SELECT COUNT(*) AS n FROM runs').get().n,0);
  });
+ await t.test('deleting a board hides it everywhere and can be undone',async()=>{
+  const board=(await api('/api/canvases','POST',{project_id:project.id,title:'要删的画板',request_key:key()})).body,id=board.canvas.id;
+  assert.ok((await api('/api/canvases?recent=1')).body.canvases.some(item=>item.id===id));
+  const removed=await api('/api/canvases/'+id,'DELETE');assert.equal(removed.status,200);assert.equal(removed.body.title,'要删的画板');
+  assert.ok(!(await api('/api/canvases?recent=1')).body.canvases.some(item=>item.id===id));
+  assert.ok(!(await api('/api/canvases?project='+project.id)).body.canvases.some(item=>item.id===id));
+  assert.equal((await api('/api/canvases/'+id)).status,404);
+  assert.equal((await api('/api/canvases/'+id,'DELETE')).status,404);
+  assert.equal((await api('/api/canvases/'+id+'/draft','PUT',{title:'x',graph:{nodes:[],edges:[],viewport:{x:0,y:0,zoom:1}},base_version_id:null})).status,404);
+  assert.equal(database.prepare('SELECT COUNT(*) AS n FROM canvases WHERE id=?').get(id).n,1,'the row stays so it can be restored');
+  const restored=await api('/api/canvases/'+id+'/restore','POST');assert.equal(restored.status,200);assert.equal(restored.body.canvas.title,'要删的画板');
+  assert.ok((await api('/api/canvases?recent=1')).body.canvases.some(item=>item.id===id));
+  assert.equal((await api('/api/canvases/'+id+'/restore','POST')).status,404);
+ });
  if(process.env.PIPPALI_PLAYWRIGHT_MODULE)await t.test('browser canvas editing and responsive persistence',async()=>{
   const {chromium}=await import(process.env.PIPPALI_PLAYWRIGHT_MODULE),output=process.env.PIPPALI_QA_OUTPUT;mkdirSync(output,{recursive:true});const browser=await chromium.launch({executablePath:process.env.PIPPALI_CHROME_PATH,headless:true,args:['--disable-background-networking','--disable-gpu']});try{
    const page=await browser.newPage({viewport:{width:1500,height:1100}}),errors=[],addCard=async name=>{await page.getByRole('toolbar',{name:'画板工具'}).getByRole('button',{name:'添加卡片',exact:true}).click();await page.getByRole('menu',{name:'添加卡片'}).getByRole('menuitem',{name}).click();};page.on('pageerror',error=>errors.push(error.message));page.on('dialog',dialog=>dialog.accept());await page.goto(base+'/canvas?board='+canvas.id);await page.getByLabel('画板名称',{exact:true}).waitFor();await page.getByRole('article',{name:'创作便签节点 note',exact:true}).waitFor();await page.getByRole('button',{name:'查看全部节点',exact:true}).click();await page.waitForTimeout(150);

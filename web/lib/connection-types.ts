@@ -16,4 +16,7 @@ export type ServiceConnection = {
   updated_at: number;
   checked_at: number | null;
   check_status: "" | "ok" | "error";
+  /** Text models: price per million tokens, in cents. 0 = not set. */
+  input_price_cents: number;
+  output_price_cents: number;
 };

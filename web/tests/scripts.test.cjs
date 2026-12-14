@@ -37,6 +37,7 @@ test('AI script creation, approval, project versions and accounting', { timeout:
     if (mode === 'redirect') { response.writeHead(307, { Location: '/leak' }).end(); return; }
     if (mode === 'auth') { response.writeHead(401).end(JSON.stringify({ error: token })); return; }
     if (mode === 'bad-json') { response.end('unparsed provider error: ' + token); return; }
+    if (body.tools) { response.end(JSON.stringify({ choices: [{ finish_reason: 'tool_calls', message: { role: 'assistant', content: '<think>先读画板</think>先看看画板。' + (mode === 'echo-secret' ? token : ''), reasoning_content: '用户要做短片，先读画板。' + (mode === 'echo-secret' ? token : ''), tool_calls: [{ id: 'call_1', type: 'function', function: { name: 'canvas_read', arguments: '{}' } }] } }], usage: { prompt_tokens: 2000, completion_tokens: 100 } })); return; }
     response.end(JSON.stringify(completion(body)));
   });
   await new Promise((done) => upstream.listen(0, '127.0.0.1', done));
@@ -177,6 +178,46 @@ test('AI script creation, approval, project versions and accounting', { timeout:
     assert.equal(database.prepare('SELECT COUNT(*) AS n FROM cost_quotes').get().n, 0);
     assert.equal(database.prepare('SELECT COUNT(*) AS n FROM runs').get().n, 0);
     const crossOrigin = await fetch(base + '/api/scripts/' + job.id + '/generate', { method: 'POST', headers: { Origin: 'https://untrusted.invalid' } });
+    assert.equal(crossOrigin.status, 403);
+  });
+  await t.test('canvas script cards generate in one click, priced from the connection', async () => {
+    mode = 'ok';
+    service = (await request('/api/connections/' + service.id, 'PATCH', { name: service.name, base_url: upstreamUrl + '/v1', model: 'model-a', api_key: '', input_price_cents: 1000, output_price_cents: 5000, updated_at: service.updated_at })).body;
+    assert.equal(service.input_price_cents, 1000); assert.equal(service.output_price_cents, 5000);
+    service = (await request('/api/connections/' + service.id + '/check', 'POST')).body.connection;
+    const board = (await request('/api/canvases', 'POST', { project_id: project.id, title: '画板剧本', request_key: key() })).body.canvas;
+    const before = calls.length;
+    const result = await request('/api/canvases/' + board.id + '/generate', 'POST', { connection_id: service.id, prompt: '胆小的小狗第一次取快递', context: '便签：要温暖', current: '', duration_seconds: 20, request_key: key() });
+    assert.equal(result.status, 200, JSON.stringify(result.body)); assert.equal(result.body.state, 'ready');
+    assert.match(result.body.text, /第一次取快递/); assert.ok(result.body.cents > 0); privateResponse(result.body);
+    assert.equal(calls.length, before + 1); assert.equal(JSON.parse(calls.at(-1).body.messages[1].content)['时长秒'], 20);
+    assert.match(JSON.parse(calls.at(-1).body.messages[1].content)['选题'], /要温暖/);
+    const empty = await request('/api/canvases/' + board.id + '/generate', 'POST', { connection_id: service.id, prompt: '', context: '', current: '', request_key: key() });
+    assert.equal(empty.status, 400); assert.equal(calls.length, before + 1);
+    assert.equal((await request('/api/canvases/' + key() + '/generate', 'POST', { connection_id: service.id, prompt: 'x', request_key: key() })).status, 404);
+  });
+  await t.test('board agent turns proxy tool calls without exposing the key', async () => {
+    mode = 'ok';
+    const tools = [{ type: 'function', function: { name: 'canvas_read', description: '读画板', parameters: { type: 'object', properties: {} } } }];
+    const before = calls.length;
+    const turn = await request('/api/agent', 'POST', { connection_id: service.id, messages: [{ role: 'system', content: '你是画板助手' }, { role: 'user', content: '做个短片' }], tools });
+    assert.equal(turn.status, 200, JSON.stringify(turn.body)); privateResponse(turn.body);
+    assert.equal(turn.body.message.tool_calls[0].function.name, 'canvas_read');
+    assert.equal(turn.body.cents, (2000 * 1000 + 100 * 5000) / 1_000_000);
+    assert.equal(calls.length, before + 1); assert.equal(calls.at(-1).body.tool_choice, 'auto'); assert.equal(calls.at(-1).body.tools[0].function.name, 'canvas_read');
+    const followUp = await request('/api/agent', 'POST', { connection_id: service.id, tools, messages: [{ role: 'user', content: '做个短片' }, turn.body.message, { role: 'tool', tool_call_id: 'call_1', content: '{"cards":[]}' }] });
+    assert.equal(followUp.status, 200, JSON.stringify(followUp.body));
+    assert.equal(turn.body.message.reasoning_content, '用户要做短片，先读画板。');
+    assert.equal(calls.at(-1).body.messages[1].reasoning_content, '用户要做短片，先读画板。', 'thinking goes back to the model');
+    assert.equal((await request('/api/agent', 'POST', { connection_id: service.id, tools, messages: [{ role: 'user', content: 'x', reasoning_content: 'y' }] })).status, 400);
+    mode = 'echo-secret';
+    const echoed = await request('/api/agent', 'POST', { connection_id: service.id, tools, messages: [{ role: 'user', content: 'x' }] });
+    assert.equal(echoed.status, 200); privateResponse(echoed.body); assert.match(echoed.body.message.content, /密钥已隐藏/); assert.match(echoed.body.message.reasoning_content, /密钥已隐藏/);
+    mode = 'ok';
+    assert.equal((await request('/api/agent', 'POST', { connection_id: service.id, tools, messages: [] })).status, 400);
+    assert.equal((await request('/api/agent', 'POST', { connection_id: service.id, tools: [{ type: 'function', function: { name: 'Bad Name', description: '', parameters: {} } }], messages: [{ role: 'user', content: 'x' }] })).status, 400);
+    assert.equal((await request('/api/agent', 'POST', { connection_id: key(), tools, messages: [{ role: 'user', content: 'x' }] })).status, 400);
+    const crossOrigin = await fetch(base + '/api/agent', { method: 'POST', headers: { Origin: 'https://untrusted.invalid', 'Content-Type': 'application/json' }, body: '{}' });
     assert.equal(crossOrigin.status, 403);
   });
 });

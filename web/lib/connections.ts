@@ -6,7 +6,7 @@ import type { ServiceConnection } from "./connection-types";
 
 export type { ServiceConnection } from "./connection-types";
 
-export const publicColumns = "id, kind, name, base_url, model, key_suffix, image_node, output_node, price_per_hour_cents, expected_seconds, enabled, created_at, updated_at, checked_at, check_status";
+export const publicColumns = "id, kind, name, base_url, model, key_suffix, image_node, output_node, price_per_hour_cents, expected_seconds, enabled, created_at, updated_at, checked_at, check_status, input_price_cents, output_price_cents";
 
 export function getConnection(id: unknown) {
   if (typeof id !== "string") return undefined;
@@ -80,6 +80,16 @@ function keySuffix(token: string) {
   return token.length >= 8 ? token.slice(-4) : token ? "已设置" : "";
 }
 
+// Optional model prices (cents per million tokens) so generation buttons can show an estimate.
+function tokenPrices(body: Record<string, unknown>) {
+  const read = (value: unknown) => {
+    if (value == null || value === "") return 0;
+    if (!Number.isSafeInteger(value) || Number(value) < 0 || Number(value) > 100_000_000) throw new RequestError("模型单价须为 0 或以上的金额，单位为元 / 百万 token，最多两位小数");
+    return Number(value);
+  };
+  return [read(body.input_price_cents), read(body.output_price_cents)];
+}
+
 export function createConnection(body: Record<string, unknown>) {
   db();
   const address = connectionAddress(body);
@@ -92,9 +102,9 @@ export function createConnection(body: Record<string, unknown>) {
     const id = randomUUID().replaceAll("-", "");
     const now = Date.now();
     db().prepare(`INSERT INTO connections
-      (id,kind,name,base_url,model,encrypted_config,key_suffix,image_node,output_node,price_per_hour_cents,expected_seconds,created_at,updated_at)
-      VALUES (?,?,?,?,?,?,?, '','',0,1,?,?)`)
-      .run(id, kind, (body.name as string).trim(), address, model, encryptConfig(id, { api_key: body.api_key }), keySuffix(body.api_key), now, now);
+      (id,kind,name,base_url,model,encrypted_config,key_suffix,image_node,output_node,price_per_hour_cents,expected_seconds,created_at,updated_at,input_price_cents,output_price_cents)
+      VALUES (?,?,?,?,?,?,?, '','',0,1,?,?,?,?)`)
+      .run(id, kind, (body.name as string).trim(), address, model, encryptConfig(id, { api_key: body.api_key }), keySuffix(body.api_key), now, now, ...tokenPrices(body));
     return getConnection(id)!;
   }
   if (!Number.isSafeInteger(body.price_per_hour_cents) || Number(body.price_per_hour_cents) < 0 ||
@@ -140,8 +150,9 @@ export function updateConnection(id: string, body: Record<string, unknown>) {
     const model = modelName(body.model);
     validateToken(body.api_key);
     const token = body.api_key || connectionToken(id);
-    const changed = db().prepare(`UPDATE connections SET name=?,base_url=?,model=?,encrypted_config=?,key_suffix=?,updated_at=?,checked_at=NULL,check_status='' WHERE id=? AND updated_at=?`)
-      .run((body.name as string).trim(), address, model, encryptConfig(id, { api_key: token }), keySuffix(token), now, id, current.updated_at);
+    const [inputPrice, outputPrice] = tokenPrices(body);
+    const changed = db().prepare(`UPDATE connections SET name=?,base_url=?,model=?,encrypted_config=?,key_suffix=?,input_price_cents=?,output_price_cents=?,updated_at=?,checked_at=NULL,check_status='' WHERE id=? AND updated_at=?`)
+      .run((body.name as string).trim(), address, model, encryptConfig(id, { api_key: token }), keySuffix(token), inputPrice, outputPrice, now, id, current.updated_at);
     if (!changed.changes) throw new RequestError("连接已被修改，请刷新后再保存", 409);
   }
   return getConnection(id)!;
@@ -183,19 +194,36 @@ export async function checkConnection(id: string) {
       headers: token ? { Authorization: "Bearer " + token } : {},
       signal: AbortSignal.timeout(8000), redirect: "error", cache: "no-store",
     });
-    const info = await readServiceJson(response);
     if (service.kind === "api_key") {
-      if (!info || !Array.isArray(info.data) || info.data.length > 2000 || info.data.some((entry: unknown) =>
-        !entry || typeof entry !== "object" || !("id" in entry) || typeof entry.id !== "string" || !entry.id || entry.id.length > 160)) {
-        throw new RequestError("模型列表格式不兼容，请确认服务支持 OpenAI 兼容接口", 502);
+      // Some providers (e.g. MiniMax) have no model list, or leave models out of it. In that case a one-line
+      // chat request is the test: it proves the address, the key and the model ID together.
+      const listed = response.ok ? await readServiceJson(response).catch(() => null) : (await response.body?.cancel(), null);
+      if ([401, 403].includes(response.status)) throw new RequestError("认证失败，请检查密钥和访问权限", 502);
+      if (response.status === 429) throw new RequestError("服务请求受限，请稍后重试", 502);
+      const valid = listed && Array.isArray(listed.data) && listed.data.length <= 2000 && listed.data.every((entry: unknown) =>
+        !!entry && typeof entry === "object" && "id" in entry && typeof entry.id === "string" && !!entry.id && entry.id.length <= 160);
+      models = valid ? [...new Set<string>(listed.data.map((entry: { id: string }) => entry.id))].filter((model) => !token || !model.includes(token)) : [];
+      if (!models.includes(service.model)) {
+        const probe = await fetch(service.base_url + "/chat/completions", {
+          method: "POST", headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+          body: JSON.stringify({ model: service.model, messages: [{ role: "user", content: "ping" }], max_tokens: 16, stream: false }),
+          signal: AbortSignal.timeout(20000), redirect: "error", cache: "no-store",
+        });
+        // Both endpoints missing means a wrong address, not a wrong model: let readServiceJson say so.
+        if (!probe.ok && [400, 404, 422].includes(probe.status) && !(probe.status === 404 && response.status === 404)) {
+          await probe.body?.cancel();
+          throw new RequestError(valid ? "服务已连通，但模型列表中没有配置的模型 ID，请编辑后重试" : "服务拒绝了这个模型 ID，请检查地址和模型名称", 422);
+        }
+        const answer = await readServiceJson(probe);
+        if (!answer || !Array.isArray(answer.choices)) throw new RequestError("服务响应格式不兼容，请确认支持 OpenAI 兼容接口", 502);
+        if (!models.includes(service.model)) models = [...models, service.model];
       }
-      models = [...new Set<string>(info.data.map((entry: { id: string }) => entry.id))]
-        .filter((model) => !token || !model.includes(token));
-      if (!models.includes(service.model)) throw new RequestError("服务已连通，但模型列表中没有配置的模型 ID，请编辑后重试", 422);
     } else if (service.kind === "ark_video") {
+      const info = await readServiceJson(response);
       if (!info || !Array.isArray(info.items)) throw new RequestError("视频任务列表格式不兼容，请确认使用火山方舟视频接口", 502);
-    } else if (!info || !Array.isArray(info.devices)) {
-      throw new RequestError("服务响应格式不兼容，请确认地址属于 ComfyUI", 502);
+    } else {
+      const info = await readServiceJson(response);
+      if (!info || !Array.isArray(info.devices)) throw new RequestError("服务响应格式不兼容，请确认地址属于 ComfyUI", 502);
     }
   } catch (error) {
     failure = error instanceof RequestError ? error : new RequestError("连接失败或超时，请检查地址、认证和网络", 502);

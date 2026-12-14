@@ -27,6 +27,8 @@ function connectionState(item: ServiceConnection) {
   return "尚未测试";
 }
 
+const cents = (value: FormDataEntryValue | null) => { const text = String(value ?? "").trim(); return text ? Math.round(Number(text) * 100) : 0; };
+
 export function ConnectionManager() {
   const [items, setItems] = useState<ServiceConnection[]>([]);
   const [loading, setLoading] = useState(true);
@@ -72,7 +74,7 @@ export function ConnectionManager() {
       const item: ServiceConnection = await fetch("/api/connections" + (editing ? "/" + editing.id : ""), {
         method: editing ? "PATCH" : "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ kind, name: values.get("name"), base_url: values.get("base_url"),
-          model: values.get("model"), api_key: values.get("api_key"), ...(editing ? { updated_at: editing.updated_at } : {}) }),
+          model: values.get("model"), api_key: values.get("api_key"), ...(kind === "api_key" ? { input_price_cents: cents(values.get("input_price")), output_price_cents: cents(values.get("output_price")) } : {}), ...(editing ? { updated_at: editing.updated_at } : {}) }),
       }).then(responseData);
       replace(item); setModels((old) => ({ ...old, [item.id]: [] }));
       setNotice(item.name + "已加密保存，可以测试连接。"); edit(null, false);
@@ -139,6 +141,7 @@ export function ConnectionManager() {
             <Field><FieldLabel htmlFor="service-name">连接名称</FieldLabel><Input ref={nameRef} id="service-name" name="name" required maxLength={80} defaultValue={editing?.name || ""} placeholder="例如，工作室文本模型" /></Field>
             <Field><FieldLabel htmlFor="service-url">服务基础地址</FieldLabel><Input id="service-url" name="base_url" required type="url" maxLength={2048} defaultValue={editing?.base_url || ""} placeholder={kind==="ark_video"?"https://ark.cn-beijing.volces.com/api/v3":"https://your-service.com/v1"} aria-describedby="service-url-hint" /><FieldDescription id="service-url-hint">{kind==="ark_video"?"方舟视频接口填写 /api/v3 基础地址。模型 ID 或推理接入点 ID 须已开通视频能力。":"填写供应商提供的基础地址，通常以 /v1 结尾。"} Docker 访问本机服务可用 host.docker.internal。</FieldDescription></Field>
             <Field><FieldLabel htmlFor="service-model">默认模型 ID</FieldLabel><Input id="service-model" name="model" required maxLength={160} defaultValue={editing?.model || ""} placeholder="填写服务提供的准确模型 ID" autoCapitalize="none" spellCheck={false} /></Field>
+            {kind === "api_key" && <div className="service-price-row"><Field><FieldLabel htmlFor="service-input-price">输入单价（元 / 百万 token）</FieldLabel><Input id="service-input-price" name="input_price" type="number" min={0} step={0.01} defaultValue={editing?.input_price_cents ? (editing.input_price_cents / 100).toFixed(2) : ""} placeholder="选填" /></Field><Field><FieldLabel htmlFor="service-output-price">输出单价（元 / 百万 token）</FieldLabel><Input id="service-output-price" name="output_price" type="number" min={0} step={0.01} defaultValue={editing?.output_price_cents ? (editing.output_price_cents / 100).toFixed(2) : ""} placeholder="选填" /></Field><FieldDescription className="service-price-hint">填了单价，画板里的生成按钮会直接显示预计费用。</FieldDescription></div>}
             <Field><FieldLabel htmlFor="service-key">API 密钥{editing ? "（留空保留）" : ""}</FieldLabel><Input id="service-key" name="api_key" type="password" required={!editing} maxLength={4096} autoComplete="new-password" spellCheck={false} autoCapitalize="none" placeholder={editing ? "填写新密钥可替换原密钥" : "仅用于这个服务的认证"} aria-describedby="service-key-hint" /><FieldDescription id="service-key-hint">{editing ? "已保存 •••• " + editing.key_suffix + "；原密钥不会回填到表单。" : "密钥加密保存，列表只显示末四位。"}</FieldDescription></Field>
           </FieldGroup></fieldset>
           {formError && <Alert variant="destructive" className="service-form-error"><CircleAlert aria-hidden="true" /><AlertTitle>保存未完成</AlertTitle><AlertDescription>{formError}</AlertDescription></Alert>}

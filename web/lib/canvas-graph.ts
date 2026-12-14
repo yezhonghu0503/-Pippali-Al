@@ -1,13 +1,13 @@
 export type CanvasKind='note'|'script'|'storyboard'|'image'|'audio'|'video'|'assembly'|'review';
 export type CanvasReference={kind:'asset'|'script'|'storyboard'|'assembly';id:string;version_id?:string};
-export type CanvasNode={id:string;kind:CanvasKind;position:{x:number;y:number};data:{label:string;note:string;reference:CanvasReference|null}};
+export type CanvasNode={id:string;kind:CanvasKind;position:{x:number;y:number};data:{label:string;note:string;reference:CanvasReference|null;prompt?:string;duration?:number;model?:string}};
 export type CanvasEdge={id:string;source:string;target:string;sourceHandle:string;targetHandle:string};
 export type CanvasGraph={nodes:CanvasNode[];edges:CanvasEdge[];viewport:{x:number;y:number;zoom:number}};
 export type CanvasResource={reference:CanvasReference;title:string;summary:string;href:string;preview_url?:string;media_kind?:string};
 type Port={id:string;label:string;types:string[]};
 export const canvasModules:Record<CanvasKind,{label:string;description:string;output:string|null;inputs:Port[]}>= {
  note:{label:'创作便签',description:'记下灵感、提示词与制作要求',output:'text',inputs:[]},
- script:{label:'剧本',description:'关联已保存的剧本版本',output:'text',inputs:[]},
+ script:{label:'剧本',description:'直接写剧本，或让 AI 生成',output:'text',inputs:[{id:'context',label:'参考',types:['text']}]},
  storyboard:{label:'分镜',description:'串起故事与逐镜画面',output:'board',inputs:[{id:'text',label:'剧本',types:['text']}]},
  image:{label:'图片',description:'放入参考图、角色与构图',output:'image',inputs:[{id:'context',label:'创作依据',types:['text','board','image']}]},
  audio:{label:'声音',description:'关联旁白、对白与音乐',output:'audio',inputs:[{id:'context',label:'台词 / 分镜',types:['text','board']}]},
@@ -33,12 +33,13 @@ export function validateCanvasGraph(value:unknown):CanvasGraph{
  const ids=new Set<string>();const nodes=raw.nodes.map(node=>{
   if(!node||typeof node.id!=='string'||!identifier.test(node.id)||ids.has(node.id)||!Object.hasOwn(canvasModules,node.kind))return fail('节点类型或编号无效 / 重复');ids.add(node.id);
   if(!node.position||!Number.isFinite(node.position.x)||!Number.isFinite(node.position.y)||Math.abs(node.position.x)>50000||Math.abs(node.position.y)>50000)return fail('节点位置超出画板范围');
-  const data=node.data;if(!data||typeof data.label!=='string'||!data.label.trim()||data.label.length>100||/[\x00-\x1f]/.test(data.label)||typeof data.note!=='string'||data.note.length>4000)return fail('节点名称最多 100 字，备注最多 4000 字');
+  const data=node.data;if(!data||typeof data.label!=='string'||!data.label.trim()||data.label.length>100||/[\x00-\x1f]/.test(data.label)||typeof data.note!=='string'||data.note.length>12000)return fail('节点名称最多 100 字，内容最多 12000 字');
+  if(data.prompt!=null&&(typeof data.prompt!=='string'||data.prompt.length>1000)||data.duration!=null&&(!Number.isSafeInteger(data.duration)||data.duration<5||data.duration>60)||data.model!=null&&(typeof data.model!=='string'||!identifier.test(data.model)))return fail('卡片的生成设置无效');
   let ref:CanvasReference|null=null;if(data.reference!=null){const item=data.reference;if(!item||!['asset','script','storyboard','assembly'].includes(item.kind)||typeof item.id!=='string'||!identifier.test(item.id)||item.version_id!=null&&(typeof item.version_id!=='string'||!identifier.test(item.version_id)))return fail('节点资源编号无效');
    const expected=['image','audio','video'].includes(node.kind)?'asset':node.kind;
    if(item.kind!==expected||['script','storyboard'].includes(item.kind)&&!item.version_id||!['script','storyboard'].includes(item.kind)&&item.version_id!=null)return fail('节点资源类型或保存版本不匹配');ref={kind:item.kind,id:item.id,...(item.version_id?{version_id:item.version_id}:{})};
   }
-  return {id:node.id,kind:node.kind,position:{x:node.position.x,y:node.position.y},data:{label:data.label.trim(),note:data.note,reference:ref}};
+  return {id:node.id,kind:node.kind,position:{x:node.position.x,y:node.position.y},data:{label:data.label.trim(),note:data.note,reference:ref,...(data.prompt?{prompt:data.prompt}:{}),...(data.duration!=null?{duration:data.duration}:{}),...(data.model?{model:data.model}:{})}};
  });
  const graph:CanvasGraph={nodes,edges:[],viewport:{x:0,y:0,zoom:1}},edgeIds=new Set<string>();
  for(const edge of raw.edges){if(!edge||typeof edge.id!=='string'||!identifier.test(edge.id)||edgeIds.has(edge.id))return fail('连线编号无效 / 重复');edgeIds.add(edge.id);const error=connectionError(graph,edge);if(error)return fail(error);graph.edges.push({id:edge.id,source:edge.source,target:edge.target,sourceHandle:edge.sourceHandle,targetHandle:edge.targetHandle});}
